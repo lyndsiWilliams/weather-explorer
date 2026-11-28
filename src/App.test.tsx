@@ -2,12 +2,15 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { useUnitSettings } from "./features/settings/unitSettingsStore";
 import { createQueryWrapper } from "./test/queryWrapper";
 import { server } from "./test/server";
 
 describe("App", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", "/");
+    localStorage.clear();
+    useUnitSettings.setState({ unitSystem: "imperial", storageError: null });
   });
   describe("successful navigation", () => {
     it("renders the dashboard heading and introduction", () => {
@@ -130,9 +133,166 @@ describe("App", () => {
       await waitFor(() => expect(input).toHaveValue("Boston, United States"));
       expect(await screen.findByText("Clear sky")).toBeInTheDocument();
     });
+
+    it("restores shared units and tabs and navigates their history without changing saved units", async () => {
+      localStorage.setItem("weather-explorer-units", "imperial");
+      window.history.replaceState(
+        null,
+        "",
+        "/?city=Boston&cityId=1&latitude=42&longitude=-71&tab=forecast&units=metric&other=keep#weather",
+      );
+      const requestedUnits: string[] = [];
+      server.use(
+        http.get("https://api.open-meteo.com/v1/forecast", ({ request }) => {
+          requestedUnits.push(
+            new URL(request.url).searchParams.get("temperature_unit") ?? "",
+          );
+          return HttpResponse.json({
+            timezone: "UTC",
+            utc_offset_seconds: 0,
+            current: {
+              time: "2024-07-12T08:00",
+              temperature_2m: 22,
+              apparent_temperature: 22,
+              relative_humidity_2m: 50,
+              precipitation: 0,
+              weather_code: 0,
+              wind_speed_10m: 5,
+              is_day: 1,
+            },
+            hourly: { time: [] },
+            daily: { time: [] },
+          });
+        }),
+      );
+
+      render(<App />, { wrapper: createQueryWrapper() });
+      expect(screen.getByRole("tab", { name: "Forecast" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      expect(screen.getByRole("radio", { name: /metric/i })).toBeChecked();
+      expect(
+        await screen.findByText("No daily forecast available."),
+      ).toBeVisible();
+      expect(requestedUnits).toEqual(["celsius"]);
+      expect(localStorage.getItem("weather-explorer-units")).toBe("imperial");
+
+      fireEvent.click(screen.getByRole("tab", { name: "Today" }));
+      fireEvent.click(screen.getByRole("radio", { name: /imperial/i }));
+      expect(new URL(window.location.href).searchParams.get("tab")).toBe(
+        "today",
+      );
+      expect(new URL(window.location.href).searchParams.get("units")).toBe(
+        "imperial",
+      );
+      expect(new URL(window.location.href).searchParams.get("other")).toBe(
+        "keep",
+      );
+      expect(window.location.hash).toBe("#weather");
+
+      window.history.back();
+      await waitFor(() =>
+        expect(screen.getByRole("radio", { name: /metric/i })).toBeChecked(),
+      );
+      expect(screen.getByRole("tab", { name: "Today" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      window.history.back();
+      await waitFor(() =>
+        expect(screen.getByRole("tab", { name: "Forecast" })).toHaveAttribute(
+          "aria-selected",
+          "true",
+        ),
+      );
+      window.history.forward();
+      await waitFor(() =>
+        expect(screen.getByRole("tab", { name: "Today" })).toHaveAttribute(
+          "aria-selected",
+          "true",
+        ),
+      );
+      window.history.forward();
+      await waitFor(() =>
+        expect(screen.getByRole("radio", { name: /imperial/i })).toBeChecked(),
+      );
+      expect(localStorage.getItem("weather-explorer-units")).toBe("imperial");
+    });
+
+    it("preserves the displayed units when navigating back to a legacy URL", async () => {
+      window.history.replaceState(null, "", "/?other=legacy");
+      window.history.pushState(null, "", "/?tab=forecast&units=metric");
+      render(<App />, { wrapper: createQueryWrapper() });
+      expect(screen.getByRole("radio", { name: /metric/i })).toBeChecked();
+
+      window.history.back();
+      await waitFor(() =>
+        expect(screen.getByRole("radio", { name: /imperial/i })).toBeChecked(),
+      );
+      fireEvent.click(screen.getByRole("radio", { name: /metric/i }));
+      window.history.back();
+      await waitFor(() =>
+        expect(screen.getByRole("radio", { name: /imperial/i })).toBeChecked(),
+      );
+      expect(new URL(window.location.href).searchParams.get("other")).toBe(
+        "legacy",
+      );
+      expect(new URL(window.location.href).searchParams.get("units")).toBe(
+        "imperial",
+      );
+    });
   });
 
   describe("error paths", () => {
+    it("reports invalid view settings while keeping valid settings usable", () => {
+      window.history.replaceState(null, "", "/?tab=bad&units=metric");
+      render(<App />, { wrapper: createQueryWrapper() });
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "The weather view in this link is invalid.",
+      );
+      expect(screen.getByRole("radio", { name: /metric/i })).toBeChecked();
+      fireEvent.click(screen.getByRole("radio", { name: /imperial/i }));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(new URL(window.location.href).searchParams.get("tab")).toBe(
+        "today",
+      );
+    });
+
+    it("reports failure to add the initial settings to the address bar", () => {
+      const logError = vi.spyOn(console, "error").mockImplementation(() => {});
+      const replaceState = vi
+        .spyOn(window.history, "replaceState")
+        .mockImplementation(() => {
+          throw new Error("History unavailable");
+        });
+      render(<App />, { wrapper: createQueryWrapper() });
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "The weather view could not be saved in the address bar.",
+      );
+      expect(logError).toHaveBeenCalled();
+      replaceState.mockRestore();
+      logError.mockRestore();
+    });
+
+    it("keeps unit selection usable if updating its URL fails", () => {
+      const logError = vi.spyOn(console, "error").mockImplementation(() => {});
+      render(<App />, { wrapper: createQueryWrapper() });
+      const pushState = vi
+        .spyOn(window.history, "pushState")
+        .mockImplementation(() => {
+          throw new Error("History unavailable");
+        });
+      fireEvent.click(screen.getByRole("radio", { name: /metric/i }));
+      expect(screen.getByRole("radio", { name: /metric/i })).toBeChecked();
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "The weather view could not be saved in the address bar.",
+      );
+      expect(localStorage.getItem("weather-explorer-units")).toBe("metric");
+      pushState.mockRestore();
+      logError.mockRestore();
+    });
+
     it("reports invalid city links without requesting weather", () => {
       window.history.replaceState(null, "", "/?city=Boston");
       render(<App />, { wrapper: createQueryWrapper() });

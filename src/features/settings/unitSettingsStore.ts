@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { WeatherUnits } from "../../api/types";
 
-type UnitSystem = "imperial" | "metric";
+export type UnitSystem = "imperial" | "metric";
 
 export const unitSystems = {
   imperial: {

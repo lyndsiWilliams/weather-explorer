@@ -1,15 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useId, useState, type KeyboardEvent } from "react";
+import { lazy, Suspense, useId, type KeyboardEvent } from "react";
 import { fetchForecast } from "../../api/openMeteo";
 import { retryDelay, shouldRetryRequest } from "../../api/queryRetry";
 import type { GeocodingResult } from "../../api/types";
 import { getWeatherCondition } from "../../api/weatherCodes";
 import { formatObservationTimes } from "../../lib/observationTime";
-import { unitSystems, useUnitSettings } from "../settings/unitSettingsStore";
+import { unitSystems, type UnitSystem } from "../settings/unitSettingsStore";
 import { DailyForecast } from "./DailyForecast";
 import { formatWeatherValue } from "./formatWeatherValue";
 import { HourlyForecast } from "./HourlyForecast";
 import { PastWeather } from "./PastWeather";
+import { weatherTabs, type WeatherTab } from "./weatherView";
 
 // Keep the grid library out of the initial dashboard bundle.
 const WeatherDetails = lazy(() =>
@@ -20,22 +21,18 @@ const WeatherDetails = lazy(() =>
 
 interface TodayWeatherProps {
   city: GeocodingResult;
+  unitSystem: UnitSystem;
+  activeTab: WeatherTab;
+  onTabChange: (tab: WeatherTab) => void;
 }
 
-const tabs = [
-  { id: "today", label: "Today" },
-  { id: "forecast", label: "Forecast" },
-  { id: "past", label: "Past Month" },
-  { id: "details", label: "Details" },
-  { id: "climate", label: "Climate Explorer" },
-] as const;
-
-type WeatherTab = (typeof tabs)[number]["id"];
-
-export function TodayWeather({ city }: TodayWeatherProps) {
-  const [activeTab, setActiveTab] = useState<WeatherTab>("today");
+export function TodayWeather({
+  city,
+  unitSystem,
+  activeTab,
+  onTabChange,
+}: TodayWeatherProps) {
   const tabId = useId();
-  const unitSystem = useUnitSettings((state) => state.unitSystem);
   const units = unitSystems[unitSystem];
   const { data, isPending, isError, refetch } = useQuery({
     // Location and units are part of the cache key so changing either refetches.
@@ -68,23 +65,23 @@ export function TodayWeather({ city }: TodayWeatherProps) {
     let nextIndex: number;
     switch (event.key) {
       case "ArrowRight":
-        nextIndex = (index + 1) % tabs.length;
+        nextIndex = (index + 1) % weatherTabs.length;
         break;
       case "ArrowLeft":
-        nextIndex = (index - 1 + tabs.length) % tabs.length;
+        nextIndex = (index - 1 + weatherTabs.length) % weatherTabs.length;
         break;
       case "Home":
         nextIndex = 0;
         break;
       case "End":
-        nextIndex = tabs.length - 1;
+        nextIndex = weatherTabs.length - 1;
         break;
       default:
         return;
     }
 
     event.preventDefault();
-    setActiveTab(tabs[nextIndex].id);
+    onTabChange(weatherTabs[nextIndex].id);
     // The buttons share this tablist, so moving focus follows the selected tab.
     const buttons =
       event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>(
@@ -100,14 +97,14 @@ export function TodayWeather({ city }: TodayWeatherProps) {
         className="mt-6 flex gap-2 overflow-x-auto border-b border-slate-200"
         role="tablist"
       >
-        {tabs.map((tab, index) => (
+        {weatherTabs.map((tab, index) => (
           <button
             aria-controls={`${tabId}-${tab.id}-panel`}
             aria-selected={activeTab === tab.id}
             className="shrink-0 rounded-t px-3 py-2 font-medium text-sky-800 aria-selected:border-b-2 aria-selected:border-sky-700 focus-visible:outline-2 focus-visible:outline-sky-700"
             id={`${tabId}-${tab.id}-tab`}
             key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => onTabChange(tab.id)}
             onKeyDown={(event) => navigateTabs(event, index)}
             role="tab"
             tabIndex={activeTab === tab.id ? 0 : -1}
@@ -117,7 +114,7 @@ export function TodayWeather({ city }: TodayWeatherProps) {
           </button>
         ))}
       </div>
-      {tabs.map((tab) => (
+      {weatherTabs.map((tab) => (
         <div
           aria-labelledby={`${tabId}-${tab.id}-tab`}
           hidden={activeTab !== tab.id}

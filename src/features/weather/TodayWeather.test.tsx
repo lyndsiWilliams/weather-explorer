@@ -1,12 +1,38 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
+import { useState } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ForecastResponse, GeocodingResult } from "../../api/types";
 import { createQueryWrapper } from "../../test/queryWrapper";
 import { server } from "../../test/server";
-import { UnitSettings } from "../settings/UnitSettings";
+import { UnitSettings as UnitSettingsControl } from "../settings/UnitSettings";
 import { useUnitSettings } from "../settings/unitSettingsStore";
-import { TodayWeather } from "./TodayWeather";
+import { TodayWeather as WeatherView } from "./TodayWeather";
+import type { WeatherTab } from "./weatherView";
+
+function UnitSettings() {
+  const unitSystem = useUnitSettings((state) => state.unitSystem);
+  const setUnitSystem = useUnitSettings((state) => state.setUnitSystem);
+  return (
+    <UnitSettingsControl
+      unitSystem={unitSystem}
+      onUnitSystemChange={setUnitSystem}
+    />
+  );
+}
+
+function TodayWeather({ city }: { city: GeocodingResult }) {
+  const [activeTab, setActiveTab] = useState<WeatherTab>("today");
+  const unitSystem = useUnitSettings((state) => state.unitSystem);
+  return (
+    <WeatherView
+      city={city}
+      unitSystem={unitSystem}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+    />
+  );
+}
 
 const city: GeocodingResult = {
   id: 1,

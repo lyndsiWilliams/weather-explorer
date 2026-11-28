@@ -1,8 +1,14 @@
-import { useUnitSettings } from "./unitSettingsStore";
+import { useUnitSettings, type UnitSystem } from "./unitSettingsStore";
 
-export function UnitSettings() {
-  const unitSystem = useUnitSettings((state) => state.unitSystem);
-  const setUnitSystem = useUnitSettings((state) => state.setUnitSystem);
+interface UnitSettingsProps {
+  unitSystem: UnitSystem;
+  onUnitSystemChange: (unitSystem: UnitSystem) => void;
+}
+
+export function UnitSettings({
+  unitSystem,
+  onUnitSystemChange,
+}: UnitSettingsProps) {
   const storageError = useUnitSettings((state) => state.storageError);
 
   return (
@@ -16,7 +22,7 @@ export function UnitSettings() {
             name="unit-system"
             type="radio"
             value="imperial"
-            onChange={() => setUnitSystem("imperial")}
+            onChange={() => onUnitSystemChange("imperial")}
           />
           Imperial (&deg;F, mph, in)
         </label>
@@ -27,7 +33,7 @@ export function UnitSettings() {
             name="unit-system"
             type="radio"
             value="metric"
-            onChange={() => setUnitSystem("metric")}
+            onChange={() => onUnitSystemChange("metric")}
           />
           Metric (&deg;C, km/h, mm)
         </label>

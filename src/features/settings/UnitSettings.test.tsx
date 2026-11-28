@@ -1,11 +1,22 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { UnitSettings } from "./UnitSettings";
+import { UnitSettings as UnitSettingsControl } from "./UnitSettings";
 import {
   createUnitSettingsStore,
   unitSystems,
   useUnitSettings,
 } from "./unitSettingsStore";
+
+function UnitSettings() {
+  const unitSystem = useUnitSettings((state) => state.unitSystem);
+  const setUnitSystem = useUnitSettings((state) => state.setUnitSystem);
+  return (
+    <UnitSettingsControl
+      unitSystem={unitSystem}
+      onUnitSystemChange={setUnitSystem}
+    />
+  );
+}
 
 describe("unit settings", () => {
   beforeEach(() => {
