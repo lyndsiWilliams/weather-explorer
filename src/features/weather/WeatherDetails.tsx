@@ -1,0 +1,219 @@
+import { useMemo, useState } from "react";
+import {
+  CellApiModule,
+  ClientSideRowModelApiModule,
+  ClientSideRowModelModule,
+  ColumnApiModule,
+  NumberFilterModule,
+  RenderApiModule,
+  RowApiModule,
+  TextFilterModule,
+  type ColDef,
+  type ValueFormatterParams,
+} from "ag-grid-community";
+import { AgGridProvider, AgGridReact } from "ag-grid-react";
+import type { ForecastResponse, WeatherUnits } from "../../api/types";
+import { getWeatherCondition } from "../../api/weatherCodes";
+import { formatObservationTimes } from "../../lib/observationTime";
+import { toHourlyRows } from "../../lib/transform";
+import { formatWeatherValue } from "./formatWeatherValue";
+
+interface WeatherDetailsProps {
+  forecast: ForecastResponse;
+  units: WeatherUnits;
+}
+
+interface DetailsRow {
+  time: string;
+  period: string;
+  temperature: number | null;
+  humidity: number | null;
+  precipitation: number | null;
+  windSpeed: number | null;
+  condition: string;
+}
+
+type ColumnKey = keyof DetailsRow;
+const modules = [
+  ClientSideRowModelModule,
+  TextFilterModule,
+  NumberFilterModule,
+  CellApiModule,
+  ColumnApiModule,
+  RenderApiModule,
+  RowApiModule,
+  ClientSideRowModelApiModule,
+];
+const columns: { key: ColumnKey; label: string }[] = [
+  { key: "time", label: "Time" },
+  { key: "period", label: "Past / Forecast" },
+  { key: "temperature", label: "Temperature" },
+  { key: "humidity", label: "Humidity" },
+  { key: "precipitation", label: "Precipitation" },
+  { key: "windSpeed", label: "Wind speed" },
+  { key: "condition", label: "Conditions" },
+];
+
+export function WeatherDetails({ forecast, units }: WeatherDetailsProps) {
+  const [open, setOpen] = useState(false);
+  const [hiddenColumns, setHiddenColumns] = useState<ColumnKey[]>([]);
+  const { hourly } = forecast;
+  const currentTime = forecast.current.time;
+  const rows: DetailsRow[] = useMemo(
+    () =>
+      toHourlyRows(hourly).map((hour) => ({
+        // Both timestamps use the same fixed offset, so they sort chronologically.
+        time: hour.time,
+        period: hour.time < currentTime ? "Past" : "Forecast",
+        temperature: hour.temperature,
+        humidity: hour.humidity,
+        precipitation: hour.precipitation,
+        windSpeed: hour.windSpeed,
+        condition: getWeatherCondition(hour.weatherCode).label,
+      })),
+    [hourly, currentTime],
+  );
+  const formatTime = (time: string) =>
+    formatObservationTimes(
+      time,
+      forecast.utc_offset_seconds,
+      forecast.timezone,
+      forecast.timezone,
+    )?.cityTime ?? "Time unavailable";
+  const numberColumn = (
+    field: "temperature" | "humidity" | "precipitation" | "windSpeed",
+    headerName: string,
+    unit: string,
+  ): ColDef<DetailsRow> => ({
+    field,
+    headerName,
+    filter: "agNumberColumnFilter",
+    valueFormatter: (params: ValueFormatterParams<DetailsRow, number | null>) =>
+      formatWeatherValue(params.value ?? null, unit),
+    hide: hiddenColumns.includes(field),
+  });
+  const columnDefs: ColDef<DetailsRow>[] = [
+    {
+      field: "time",
+      headerName: "Time",
+      minWidth: 250,
+      filter: "agTextColumnFilter",
+      hide: hiddenColumns.includes("time"),
+      valueFormatter: (params) => formatTime(params.value),
+      filterValueGetter: (params) => formatTime(params.data?.time ?? ""),
+    },
+    {
+      field: "period",
+      headerName: "Past / Forecast",
+      filter: "agTextColumnFilter",
+      hide: hiddenColumns.includes("period"),
+    },
+    numberColumn(
+      "temperature",
+      "Temperature",
+      units.temperature === "fahrenheit" ? "°F" : "°C",
+    ),
+    numberColumn("humidity", "Humidity", "%"),
+    numberColumn(
+      "precipitation",
+      "Precipitation",
+      units.precipitation === "inch" ? "in" : "mm",
+    ),
+    numberColumn(
+      "windSpeed",
+      "Wind speed",
+      units.windSpeed === "mph" ? "mph" : "km/h",
+    ),
+    {
+      field: "condition",
+      headerName: "Conditions",
+      filter: "agTextColumnFilter",
+      hide: hiddenColumns.includes("condition"),
+    },
+  ];
+
+  return (
+    <section
+      aria-labelledby="weather-details-heading"
+      className="mt-6 rounded-md border border-slate-200 bg-white p-5"
+    >
+      <h2
+        className="text-xl font-semibold text-slate-900"
+        id="weather-details-heading"
+      >
+        Hourly weather details
+      </h2>
+      <p className="mt-2 text-sm text-slate-600">
+        Explore hourly weather from the past 30 days through the forecast.
+        Earlier values are historical forecasts, not observed measurements.
+        Times are shown in the selected city&apos;s timezone.
+      </p>
+      <details
+        className="mt-4"
+        onToggle={(event) => setOpen(event.currentTarget.open)}
+      >
+        <summary className="cursor-pointer font-medium text-sky-800 focus-visible:outline-2 focus-visible:outline-sky-700">
+          Show hourly details
+        </summary>
+        {open &&
+          (rows.length === 0 ? (
+            <p className="mt-3 text-slate-600">No hourly details available.</p>
+          ) : (
+            <>
+              <fieldset className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
+                <legend className="mb-2 text-sm font-medium">
+                  Visible columns
+                </legend>
+                {columns.map((column) => (
+                  <label
+                    className="flex items-center gap-1 text-sm"
+                    key={column.key}
+                  >
+                    <input
+                      checked={!hiddenColumns.includes(column.key)}
+                      onChange={(event) => {
+                        const checked = event.target.checked;
+                        setHiddenColumns((previous) =>
+                          checked
+                            ? previous.filter((key) => key !== column.key)
+                            : [...previous, column.key],
+                        );
+                      }}
+                      type="checkbox"
+                    />
+                    {column.label}
+                  </label>
+                ))}
+              </fieldset>
+              <p className="mt-3 text-sm text-slate-600">
+                Sort by selecting a column heading. Use the filters below the
+                headings to narrow the results.
+              </p>
+              <div className="mt-3 h-[30rem] w-full">
+                <AgGridProvider modules={modules}>
+                  <AgGridReact<DetailsRow>
+                    animateRows={false}
+                    rowData={rows}
+                    columnDefs={columnDefs}
+                    ensureDomOrder
+                    defaultColDef={{
+                      sortable: true,
+                      floatingFilter: true,
+                      minWidth: 145,
+                      flex: 1,
+                    }}
+                    onGridReady={(event) => {
+                      event.api.setGridAriaProperty(
+                        "label",
+                        "Hourly weather details",
+                      );
+                    }}
+                  />
+                </AgGridProvider>
+              </div>
+            </>
+          ))}
+      </details>
+    </section>
+  );
+}

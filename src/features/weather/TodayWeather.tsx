@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { lazy, Suspense } from "react";
 import { fetchForecast } from "../../api/openMeteo";
 import { retryDelay, shouldRetryRequest } from "../../api/queryRetry";
 import type { GeocodingResult } from "../../api/types";
@@ -9,6 +10,13 @@ import { DailyForecast } from "./DailyForecast";
 import { formatWeatherValue } from "./formatWeatherValue";
 import { HourlyForecast } from "./HourlyForecast";
 import { PastWeather } from "./PastWeather";
+
+// Keep the grid library out of the initial dashboard bundle.
+const WeatherDetails = lazy(() =>
+  import("./WeatherDetails").then((module) => ({
+    default: module.WeatherDetails,
+  })),
+);
 
 interface TodayWeatherProps {
   city: GeocodingResult;
@@ -139,6 +147,9 @@ export function TodayWeather({ city }: TodayWeatherProps) {
           <HourlyForecast forecast={data} units={units} />
           <DailyForecast forecast={data} temperatureUnit={units.temperature} />
           <PastWeather forecast={data} units={units} />
+          <Suspense fallback={<p role="status">Loading weather details...</p>}>
+            <WeatherDetails forecast={data} units={units} />
+          </Suspense>
         </>
       )}
     </>
