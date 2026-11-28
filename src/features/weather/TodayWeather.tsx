@@ -7,6 +7,7 @@ import { formatObservationTimes } from "../../lib/observationTime";
 import { unitSystems, useUnitSettings } from "../settings/unitSettingsStore";
 import { DailyForecast } from "./DailyForecast";
 import { formatWeatherValue } from "./formatWeatherValue";
+import { HourlyForecast } from "./HourlyForecast";
 import { PastWeather } from "./PastWeather";
 
 interface TodayWeatherProps {
@@ -135,6 +136,7 @@ export function TodayWeather({ city }: TodayWeatherProps) {
       </section>
       {!isPending && !isError && (
         <>
+          <HourlyForecast forecast={data} units={units} />
           <DailyForecast forecast={data} temperatureUnit={units.temperature} />
           <PastWeather forecast={data} units={units} />
         </>
