@@ -56,6 +56,65 @@ describe("TodayWeather", () => {
     localStorage.clear();
     useUnitSettings.setState({ unitSystem: "imperial", storageError: null });
   });
+  it("navigates between accessible weather views without refetching", async () => {
+    let requestCount = 0;
+    server.use(
+      http.get("https://api.open-meteo.com/v1/forecast", () => {
+        requestCount += 1;
+        return HttpResponse.json(forecast);
+      }),
+    );
+    render(<TodayWeather city={city} />, { wrapper: createQueryWrapper() });
+
+    expect(await screen.findByText("72 °F")).toBeVisible();
+    const today = screen.getByRole("tab", { name: "Today" });
+    const daily = screen.getByRole("tab", { name: "Forecast" });
+    const past = screen.getByRole("tab", { name: "Past Month" });
+    const details = screen.getByRole("tab", { name: "Details" });
+    const climate = screen.getByRole("tab", { name: "Climate Explorer" });
+    const panel = screen.getByRole("tabpanel", { name: "Today" });
+    expect(today).toHaveAttribute("aria-selected", "true");
+    expect(today).toHaveAttribute("tabindex", "0");
+    expect(daily).toHaveAttribute("tabindex", "-1");
+    expect(today).toHaveAttribute("aria-controls", panel.id);
+    expect(panel).toHaveAttribute("aria-labelledby", today.id);
+
+    today.focus();
+    fireEvent.keyDown(today, { key: "ArrowRight" });
+    expect(daily).toHaveFocus();
+    expect(daily).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.getByRole("tabpanel", { name: "Forecast" }),
+    ).toHaveTextContent("Daily forecast");
+    expect(screen.queryByText("72 °F")).not.toBeInTheDocument();
+
+    fireEvent.keyDown(daily, { key: "ArrowLeft" });
+    expect(today).toHaveFocus();
+    fireEvent.keyDown(today, { key: "ArrowLeft" });
+    expect(climate).toHaveFocus();
+    expect(screen.getByText("Climate Explorer is coming soon.")).toBeVisible();
+    fireEvent.keyDown(climate, { key: "ArrowRight" });
+    expect(today).toHaveFocus();
+    fireEvent.keyDown(today, { key: "End" });
+    expect(climate).toHaveFocus();
+    fireEvent.keyDown(climate, { key: "Home" });
+    expect(today).toHaveFocus();
+    fireEvent.keyDown(today, { key: "Tab" });
+    expect(today).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(past);
+    expect(
+      screen.getByRole("tabpanel", { name: "Past Month" }),
+    ).toHaveTextContent("Past 30 days");
+    fireEvent.click(details);
+    expect(
+      await screen.findByRole("heading", { name: "Hourly weather details" }),
+    ).toBeVisible();
+    fireEvent.click(today);
+    expect(screen.getByText("72 °F")).toBeVisible();
+    expect(requestCount).toBe(1);
+  });
+
   it("requests and displays the selected city's weather in the chosen units", async () => {
     const requests: URL[] = [];
     server.use(
@@ -198,6 +257,7 @@ describe("TodayWeather", () => {
       { wrapper: createQueryWrapper() },
     );
 
+    fireEvent.click(screen.getByRole("tab", { name: "Forecast" }));
     expect(await screen.findByText("75 °F")).toBeVisible();
     expect(requestCount).toBe(1);
     fireEvent.click(screen.getByRole("radio", { name: /metric/i }));
@@ -235,6 +295,7 @@ describe("TodayWeather", () => {
       { wrapper: createQueryWrapper() },
     );
 
+    fireEvent.click(screen.getByRole("tab", { name: "Past Month" }));
     fireEvent.click(await screen.findByText("Show past daily weather"));
     expect(screen.getByText("75 °F")).toBeVisible();
     expect(requestCount).toBe(1);

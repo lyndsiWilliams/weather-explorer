@@ -4,6 +4,8 @@ Weather Explorer is a frontend-only weather dashboard built with React, TypeScri
 
 Unit preferences use Zustand for shared state and are saved in the browser's local storage.
 The selected city is stored in the URL, so you can share a link or return to it later.
+After selecting a city, use the weather tabs to switch views. Arrow keys, Home,
+and End move between tabs; Climate Explorer is coming in a later update.
 
 ## Running locally
 
