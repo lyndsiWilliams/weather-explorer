@@ -1,5 +1,6 @@
 import type { ForecastResponse, TemperatureUnit } from "../../api/types";
 import { getWeatherCondition } from "../../api/weatherCodes";
+import { formatCityClockTime } from "../../lib/observationTime";
 import { toDailyRows } from "../../lib/transform";
 import { formatWeatherValue } from "./formatWeatherValue";
 
@@ -31,7 +32,7 @@ export function DailyForecast({
         <p className="mt-3 text-slate-600">No daily forecast available.</p>
       ) : (
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[36rem] text-left text-sm">
+          <table className="w-full min-w-[48rem] text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-slate-600">
                 <th scope="col" className="px-2 py-2">
@@ -49,36 +50,57 @@ export function DailyForecast({
                 <th scope="col" className="px-2 py-2">
                   Precipitation chance
                 </th>
+                <th scope="col" className="px-2 py-2">
+                  Sunrise
+                </th>
+                <th scope="col" className="px-2 py-2">
+                  Sunset
+                </th>
               </tr>
             </thead>
             <tbody>
-              {days.map((day) => (
-                <tr className="border-b border-slate-100" key={day.time}>
-                  <th scope="row" className="px-2 py-2 font-medium">
-                    <time dateTime={day.time}>{day.time}</time>
-                  </th>
-                  <td className="px-2 py-2">
-                    {getWeatherCondition(day.weatherCode).label}
-                  </td>
-                  <td className="px-2 py-2">
-                    {formatWeatherValue(
-                      day.high,
-                      temperatureUnit === "fahrenheit" ? "°F" : "°C",
-                    )}
-                  </td>
-                  <td className="px-2 py-2">
-                    {formatWeatherValue(
-                      day.low,
-                      temperatureUnit === "fahrenheit" ? "°F" : "°C",
-                    )}
-                  </td>
-                  <td className="px-2 py-2">
-                    {day.precipitationProbability === null
-                      ? "Unavailable"
-                      : `${day.precipitationProbability} %`}
-                  </td>
-                </tr>
-              ))}
+              {days.map((day) => {
+                // Convert fixed-offset API timestamps to DST-aware city times.
+                const sunrise = formatCityClockTime(
+                  day.sunrise,
+                  forecast.utc_offset_seconds,
+                  forecast.timezone,
+                );
+                const sunset = formatCityClockTime(
+                  day.sunset,
+                  forecast.utc_offset_seconds,
+                  forecast.timezone,
+                );
+                return (
+                  <tr className="border-b border-slate-100" key={day.time}>
+                    <th scope="row" className="px-2 py-2 font-medium">
+                      <time dateTime={day.time}>{day.time}</time>
+                    </th>
+                    <td className="px-2 py-2">
+                      {getWeatherCondition(day.weatherCode).label}
+                    </td>
+                    <td className="px-2 py-2">
+                      {formatWeatherValue(
+                        day.high,
+                        temperatureUnit === "fahrenheit" ? "°F" : "°C",
+                      )}
+                    </td>
+                    <td className="px-2 py-2">
+                      {formatWeatherValue(
+                        day.low,
+                        temperatureUnit === "fahrenheit" ? "°F" : "°C",
+                      )}
+                    </td>
+                    <td className="px-2 py-2">
+                      {day.precipitationProbability === null
+                        ? "Unavailable"
+                        : `${day.precipitationProbability} %`}
+                    </td>
+                    <td className="px-2 py-2">{sunrise ?? "Unavailable"}</td>
+                    <td className="px-2 py-2">{sunset ?? "Unavailable"}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

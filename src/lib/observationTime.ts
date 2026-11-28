@@ -3,6 +3,17 @@ interface ObservationTimes {
   userTime: string;
 }
 
+function getObservationInstant(
+  localTime: string,
+  utcOffsetSeconds: number,
+): Date | null {
+  const timestamp = Date.parse(`${localTime}Z`) - utcOffsetSeconds * 1000;
+  if (!Number.isFinite(utcOffsetSeconds) || !Number.isFinite(timestamp)) {
+    return null;
+  }
+  return new Date(timestamp);
+}
+
 export function formatObservationTimes(
   localTime: string,
   utcOffsetSeconds: number,
@@ -10,17 +21,11 @@ export function formatObservationTimes(
   userTimezone: string,
 ): ObservationTimes | null {
   // Open-Meteo's ISO timestamp uses the response's fixed UTC offset.
-  const timestamp = Date.parse(`${localTime}Z`) - utcOffsetSeconds * 1000;
-  if (
-    !cityTimezone ||
-    !userTimezone ||
-    !Number.isFinite(utcOffsetSeconds) ||
-    !Number.isFinite(timestamp)
-  ) {
+  const instant = getObservationInstant(localTime, utcOffsetSeconds);
+  if (!cityTimezone || !userTimezone || !instant) {
     return null;
   }
 
-  const instant = new Date(timestamp);
   const format = (timezone: string) =>
     `${new Intl.DateTimeFormat(undefined, {
       timeZone: timezone,
@@ -35,6 +40,31 @@ export function formatObservationTimes(
   try {
     // Both displays use the same instant, with DST handled by the browser.
     return { cityTime: format(cityTimezone), userTime: format(userTimezone) };
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+export function formatCityClockTime(
+  localTime: string,
+  utcOffsetSeconds: number,
+  cityTimezone: string,
+): string | null {
+  const instant = getObservationInstant(localTime, utcOffsetSeconds);
+  if (!cityTimezone || !instant) {
+    return null;
+  }
+
+  try {
+    return `${new Intl.DateTimeFormat(undefined, {
+      timeZone: cityTimezone,
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
+    }).format(instant)} (${cityTimezone})`;
   } catch (error) {
     if (error instanceof RangeError) {
       return null;

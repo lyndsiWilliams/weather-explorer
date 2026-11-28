@@ -3,6 +3,16 @@ import { describe, expect, it } from "vitest";
 import type { ForecastResponse } from "../../api/types";
 import { DailyForecast } from "./DailyForecast";
 
+function expectedCityClockTime(instant: string) {
+  const timezone = "America/New_York";
+  return `${new Intl.DateTimeFormat(undefined, {
+    timeZone: timezone,
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(new Date(instant))} (${timezone})`;
+}
+
 const forecast: ForecastResponse = {
   timezone: "America/New_York",
   utc_offset_seconds: -14400,
@@ -32,8 +42,8 @@ const forecast: ForecastResponse = {
     temperature_2m_min: [55, 60, 0],
     precipitation_sum: [0, 0.1, null],
     precipitation_probability_max: [0, 80, null],
-    sunrise: ["", "", ""],
-    sunset: ["", "", ""],
+    sunrise: ["", "2024-07-12T05:30", "2024-07-13T05:31"],
+    sunset: ["", "2024-07-12T20:20", "2024-07-13T20:19"],
   },
 };
 
@@ -50,12 +60,23 @@ describe("DailyForecast", () => {
       expect(within(today).getByText("75 °F")).toBeInTheDocument();
       expect(within(today).getByText("60 °F")).toBeInTheDocument();
       expect(within(today).getByText("80 %")).toBeInTheDocument();
+      expect(
+        within(today).getByText(expectedCityClockTime("2024-07-12T09:30:00Z")),
+      ).toBeInTheDocument();
+      expect(
+        within(today).getByText(expectedCityClockTime("2024-07-13T00:20:00Z")),
+      ).toBeInTheDocument();
 
       const tomorrow = screen.getByRole("row", { name: /2024-07-13/ });
       expect(
         within(tomorrow).getByText("Unknown conditions"),
       ).toBeInTheDocument();
       expect(within(tomorrow).getByText("0 °F")).toBeInTheDocument();
+      expect(
+        within(tomorrow).getByText(
+          expectedCityClockTime("2024-07-13T09:31:00Z"),
+        ),
+      ).toBeInTheDocument();
       expect(within(tomorrow).getAllByText("Unavailable")).toHaveLength(2);
     });
     it("uses the chosen temperature unit", () => {
@@ -78,5 +99,25 @@ describe("DailyForecast", () => {
 
     expect(screen.getByText("No daily forecast available.")).toBeVisible();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("marks sun times unavailable when the timezone or time is invalid", () => {
+    render(
+      <DailyForecast
+        forecast={{
+          ...forecast,
+          timezone: "invalid",
+          daily: {
+            ...forecast.daily,
+            sunrise: ["", "2024-07-12T05:30", ""],
+            sunset: ["", "2024-07-12T20:20", ""],
+          },
+        }}
+        temperatureUnit="fahrenheit"
+      />,
+    );
+
+    const today = screen.getByRole("row", { name: /2024-07-12/ });
+    expect(within(today).getAllByText("Unavailable")).toHaveLength(2);
   });
 });
