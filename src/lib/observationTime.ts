@@ -5,6 +5,8 @@ interface ObservationTimes {
 
 interface CityDateTime {
   date: string;
+  monthDay: string;
+  weekday: string;
   time: string;
 }
 
@@ -36,13 +38,22 @@ export function formatCityDateTime(
       month: "short",
       day: "numeric",
     }).format(instant);
+    const monthDay = new Intl.DateTimeFormat(undefined, {
+      timeZone: cityTimezone,
+      month: "short",
+      day: "numeric",
+    }).format(instant);
+    const weekday = new Intl.DateTimeFormat(undefined, {
+      timeZone: cityTimezone,
+      weekday: "short",
+    }).format(instant);
     const time = new Intl.DateTimeFormat(undefined, {
       timeZone: cityTimezone,
       hour: "numeric",
       minute: "2-digit",
       timeZoneName: "short",
     }).format(instant);
-    return { date, time };
+    return { date, monthDay, weekday, time };
   } catch (error) {
     if (error instanceof RangeError) {
       return null;

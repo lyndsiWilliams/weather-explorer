@@ -31,79 +31,94 @@ export function DailyForecast({
       {days.length === 0 ? (
         <p className="mt-3 text-slate-600">No daily forecast available.</p>
       ) : (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[48rem] text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-slate-600">
-                <th scope="col" className="px-2 py-2">
-                  Date
-                </th>
-                <th scope="col" className="px-2 py-2 text-center">
-                  Conditions
-                </th>
-                <th scope="col" className="px-2 py-2">
-                  High
-                </th>
-                <th scope="col" className="px-2 py-2">
-                  Low
-                </th>
-                <th scope="col" className="px-2 py-2">
-                  Precipitation chance
-                </th>
-                <th scope="col" className="px-2 py-2">
-                  Sunrise
-                </th>
-                <th scope="col" className="px-2 py-2">
-                  Sunset
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {days.map((day) => {
-                // Convert fixed-offset API timestamps to DST-aware city times.
-                const sunrise = formatCityClockTime(
-                  day.sunrise,
-                  forecast.utc_offset_seconds,
-                  forecast.timezone,
-                );
-                const sunset = formatCityClockTime(
-                  day.sunset,
-                  forecast.utc_offset_seconds,
-                  forecast.timezone,
-                );
-                return (
-                  <tr className="border-b border-slate-100" key={day.time}>
-                    <th scope="row" className="px-2 py-2 font-medium">
-                      <time dateTime={day.time}>{day.time}</time>
-                    </th>
-                    <td className="px-2 py-2 text-center">
-                      <WeatherConditionIcon code={day.weatherCode} />
-                    </td>
-                    <td className="px-2 py-2">
+        <ul
+          aria-label="Daily forecast"
+          className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4"
+        >
+          {days.map((day) => {
+            // Noon UTC keeps each city-local date stable when formatting it.
+            const date = new Date(`${day.time}T12:00:00Z`);
+            const weekday = new Intl.DateTimeFormat(undefined, {
+              timeZone: "UTC",
+              weekday: "short",
+            }).format(date);
+            const dateLabel = new Intl.DateTimeFormat(undefined, {
+              timeZone: "UTC",
+              month: "short",
+              day: "numeric",
+            }).format(date);
+            // Convert fixed-offset API timestamps to DST-aware city times.
+            const sunrise = formatCityClockTime(
+              day.sunrise,
+              forecast.utc_offset_seconds,
+              forecast.timezone,
+            );
+            const sunset = formatCityClockTime(
+              day.sunset,
+              forecast.utc_offset_seconds,
+              forecast.timezone,
+            );
+            return (
+              <li
+                className="rounded-md border border-slate-200 bg-slate-50 p-3"
+                key={day.time}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-semibold text-slate-900">
+                      {day.time === today ? "Today" : weekday}
+                    </h3>
+                    <time
+                      className="text-sm text-slate-600"
+                      dateTime={day.time}
+                    >
+                      {dateLabel}
+                    </time>
+                  </div>
+                  <WeatherConditionIcon code={day.weatherCode} />
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                  <div>
+                    <dt className="text-slate-600">High</dt>
+                    <dd className="font-semibold">
                       {formatWeatherValue(
                         day.high,
                         temperatureUnit === "fahrenheit" ? "°F" : "°C",
                       )}
-                    </td>
-                    <td className="px-2 py-2">
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-600">Low</dt>
+                    <dd className="font-semibold">
                       {formatWeatherValue(
                         day.low,
                         temperatureUnit === "fahrenheit" ? "°F" : "°C",
                       )}
-                    </td>
-                    <td className="px-2 py-2">
+                    </dd>
+                  </div>
+                  <div className="col-span-2 flex items-center justify-between gap-2">
+                    <dt className="text-slate-600">Precipitation chance</dt>
+                    <dd className="whitespace-nowrap">
                       {day.precipitationProbability === null
                         ? "Unavailable"
                         : `${day.precipitationProbability} %`}
-                    </td>
-                    <td className="px-2 py-2">{sunrise ?? "Unavailable"}</td>
-                    <td className="px-2 py-2">{sunset ?? "Unavailable"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    </dd>
+                  </div>
+                </dl>
+                <dl className="mt-3 space-y-2 border-t border-slate-200 pt-3 text-sm">
+                  <div>
+                    <dt className="text-slate-600">Sunrise</dt>
+                    <dd>{sunrise ?? "Unavailable"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-600">Sunset</dt>
+                    <dd>{sunset ?? "Unavailable"}</dd>
+                  </div>
+                </dl>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );

@@ -33,12 +33,21 @@ function expectedCityDateTime(instant: string, timeZone: string) {
     month: "short",
     day: "numeric",
   }).format(new Date(instant));
+  const monthDay = new Intl.DateTimeFormat(undefined, {
+    timeZone,
+    month: "short",
+    day: "numeric",
+  }).format(new Date(instant));
+  const weekday = new Intl.DateTimeFormat(undefined, {
+    timeZone,
+    weekday: "short",
+  }).format(new Date(instant));
   const time = expectedClockTime(instant, timeZone);
-  return { date, time };
+  return { date, monthDay, weekday, time };
 }
 
 describe("formatCityDateTime", () => {
-  it("formats the city-local date and DST-aware time separately", () => {
+  it("formats the city-local date, weekday, and DST-aware time", () => {
     // arrange
     const observations = [
       ["2024-11-03T01:00", -14400, "2024-11-03T05:00:00Z"],

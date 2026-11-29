@@ -14,6 +14,11 @@ export function HourlyForecast({ forecast, units }: HourlyForecastProps) {
   const hours = toHourlyRows(forecast.hourly)
     .filter((hour) => hour.time >= forecast.current.time)
     .slice(0, 24);
+  const currentCityDate = formatCityDateTime(
+    forecast.current.time,
+    forecast.utc_offset_seconds,
+    forecast.timezone,
+  )?.date;
   const temperatureUnit = units.temperature === "fahrenheit" ? "°F" : "°C";
   const windUnit = units.windSpeed === "mph" ? "mph" : "km/h";
 
@@ -64,7 +69,9 @@ export function HourlyForecast({ forecast, units }: HourlyForecastProps) {
                             {cityDateTime.time}
                           </span>
                           <span className="block whitespace-nowrap">
-                            {cityDateTime.date}
+                            {cityDateTime.date === currentCityDate
+                              ? `Today, ${cityDateTime.monthDay}`
+                              : `${cityDateTime.weekday}, ${cityDateTime.monthDay}`}
                           </span>
                         </time>
                       ) : (

@@ -52,13 +52,30 @@ function cityDateTime(instant: string) {
     month: "short",
     day: "numeric",
   }).format(new Date(instant));
+  const weekday = new Intl.DateTimeFormat(undefined, {
+    timeZone: "America/New_York",
+    weekday: "short",
+  }).format(new Date(instant));
+  const monthDay = new Intl.DateTimeFormat(undefined, {
+    timeZone: "America/New_York",
+    month: "short",
+    day: "numeric",
+  }).format(new Date(instant));
   const time = new Intl.DateTimeFormat(undefined, {
     timeZone: "America/New_York",
     hour: "numeric",
     minute: "2-digit",
     timeZoneName: "short",
   }).format(new Date(instant));
-  return { date, time };
+  return { date, monthDay, weekday, time };
+}
+
+function cityDayLabel(instant: string, currentInstant: string) {
+  const currentDate = cityDateTime(currentInstant).date;
+  const hourDateTime = cityDateTime(instant);
+  const weekday =
+    hourDateTime.date === currentDate ? "Today" : hourDateTime.weekday;
+  return `${weekday}, ${hourDateTime.monthDay}`;
 }
 
 describe("HourlyForecast", () => {
@@ -75,9 +92,18 @@ describe("HourlyForecast", () => {
       expect(rows).toHaveLength(24);
       const firstDateTime = cityDateTime("2024-11-03T05:00:00Z");
       const secondDateTime = cityDateTime("2024-11-03T06:00:00Z");
-      const firstDate = within(rows[0]).getByText(firstDateTime.date);
+      const currentInstant = "2024-11-03T04:30:00Z";
+      const firstDayLabel = cityDayLabel(
+        "2024-11-03T05:00:00Z",
+        currentInstant,
+      );
+      const secondDayLabel = cityDayLabel(
+        "2024-11-03T06:00:00Z",
+        currentInstant,
+      );
+      const firstDate = within(rows[0]).getByText(firstDayLabel);
       const firstTime = within(rows[0]).getByText(firstDateTime.time);
-      const secondDate = within(rows[1]).getByText(secondDateTime.date);
+      const secondDate = within(rows[1]).getByText(secondDayLabel);
       const secondTime = within(rows[1]).getByText(secondDateTime.time);
       const firstTimestamp = rows[0]?.querySelector("time");
       expect(within(rows[0]).getByText("Unknown conditions")).toBeVisible();
@@ -96,8 +122,39 @@ describe("HourlyForecast", () => {
       expect(secondDate).toHaveClass("block", "whitespace-nowrap");
       expect(secondTime).toHaveClass("block", "whitespace-nowrap");
       expect(firstTimestamp?.children[0]).toHaveTextContent(firstDateTime.time);
-      expect(firstTimestamp?.children[1]).toHaveTextContent(firstDateTime.date);
+      expect(firstTimestamp?.children[1]).toHaveTextContent(firstDayLabel);
       expect(firstTime).not.toHaveTextContent(secondTime.textContent ?? "");
+    });
+
+    it("labels the next city-local day by its weekday", () => {
+      // arrange & act
+      render(
+        <HourlyForecast
+          forecast={{
+            ...forecast,
+            current: { ...forecast.current, time: "2024-11-03T20:30" },
+          }}
+          units={unitSystems.imperial}
+        />,
+      );
+      //assert
+      const rows = within(
+        screen.getByRole("region", { name: "Hourly forecast" }),
+      ).getAllByRole("listitem");
+      const currentInstant = "2024-11-04T00:30:00Z";
+      const nextDay = cityDateTime("2024-11-04T05:00:00Z");
+      expect(rows).toHaveLength(7);
+      expect(
+        within(rows[0]).getByText(
+          cityDayLabel("2024-11-04T01:00:00Z", currentInstant),
+        ),
+      ).toBeVisible();
+      expect(
+        within(rows[4]).getByText(
+          cityDayLabel("2024-11-04T05:00:00Z", currentInstant),
+        ),
+      ).toBeVisible();
+      expect(within(rows[4]).getByText(nextDay.time)).toBeVisible();
     });
 
     it("shows the chosen metric units and reports an invalid timezone", () => {

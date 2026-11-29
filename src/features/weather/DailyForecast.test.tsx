@@ -13,6 +13,13 @@ function expectedCityClockTime(instant: string) {
   }).format(new Date(instant));
 }
 
+function expectedDate(date: string, options: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat(undefined, {
+    timeZone: "UTC",
+    ...options,
+  }).format(new Date(`${date}T12:00:00Z`));
+}
+
 const forecast: ForecastResponse = {
   timezone: "America/New_York",
   utc_offset_seconds: -14400,
@@ -56,8 +63,20 @@ describe("DailyForecast", () => {
       );
 
       //assert
-      expect(screen.queryByText("2024-07-11")).not.toBeInTheDocument();
-      const today = screen.getByRole("row", { name: /2024-07-12/ });
+      const cards = within(
+        screen.getByRole("list", { name: "Daily forecast" }),
+      ).getAllByRole("listitem");
+      expect(cards).toHaveLength(2);
+      expect(screen.queryByText("Jul 11")).not.toBeInTheDocument();
+      const today = cards[0];
+      expect(
+        within(today).getByRole("heading", { name: "Today" }),
+      ).toBeVisible();
+      expect(
+        within(today).getByText(
+          expectedDate("2024-07-12", { month: "short", day: "numeric" }),
+        ),
+      ).toBeVisible();
       expect(within(today).getByRole("button", { name: "Rain" })).toBeVisible();
       expect(today.querySelector(".lucide-cloud-rain")).toHaveAttribute(
         "aria-hidden",
@@ -66,6 +85,7 @@ describe("DailyForecast", () => {
       expect(within(today).getByText("75 °F")).toBeInTheDocument();
       expect(within(today).getByText("60 °F")).toBeInTheDocument();
       expect(within(today).getByText("80 %")).toBeInTheDocument();
+      expect(within(today).getByText("Precipitation chance")).toBeVisible();
       expect(
         within(today).getByText(expectedCityClockTime("2024-07-12T09:30:00Z")),
       ).toBeInTheDocument();
@@ -73,7 +93,17 @@ describe("DailyForecast", () => {
         within(today).getByText(expectedCityClockTime("2024-07-13T00:20:00Z")),
       ).toBeInTheDocument();
 
-      const tomorrow = screen.getByRole("row", { name: /2024-07-13/ });
+      const tomorrow = cards[1];
+      expect(
+        within(tomorrow).getByRole("heading", {
+          name: expectedDate("2024-07-13", { weekday: "short" }),
+        }),
+      ).toBeVisible();
+      expect(
+        within(tomorrow).getByText(
+          expectedDate("2024-07-13", { month: "short", day: "numeric" }),
+        ),
+      ).toBeVisible();
       expect(
         within(tomorrow).getByRole("button", { name: "Unknown conditions" }),
       ).toBeInTheDocument();
@@ -112,7 +142,7 @@ describe("DailyForecast", () => {
 
     //assert
     expect(screen.getByText("No daily forecast available.")).toBeVisible();
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 
   it("marks sun times unavailable when the timezone or time is invalid", () => {
@@ -133,7 +163,9 @@ describe("DailyForecast", () => {
     );
 
     //assert
-    const today = screen.getByRole("row", { name: /2024-07-12/ });
+    const today = within(
+      screen.getByRole("list", { name: "Daily forecast" }),
+    ).getAllByRole("listitem")[0];
     expect(within(today).getAllByText("Unavailable")).toHaveLength(2);
   });
 });
