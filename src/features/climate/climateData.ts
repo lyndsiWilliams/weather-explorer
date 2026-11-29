@@ -5,12 +5,19 @@ import type {
 } from "../../api/types";
 import type { GeocodingResult } from "../../api/types";
 
-export type ClimateRangePreset = "1" | "5" | "10" | "custom";
+export type ClimateRangePreset = "1" | "5" | "10" | "20" | "custom";
 export type ClimateYearPreset = Exclude<ClimateRangePreset, "custom">;
 
 export interface ClimateDateRange {
   startDate: string;
   endDate: string;
+}
+
+export interface ClimateDatePickerBounds {
+  startMin: string;
+  startMax: string;
+  endMin: string;
+  endMax: string;
 }
 
 export interface ClimateRow {
@@ -135,6 +142,15 @@ function isValidDate(value: string): boolean {
   );
 }
 
+function shiftDateByYears(value: string, yearOffset: number): string {
+  const [yearText, monthText, dayText] = value.split("-");
+  const year = Number(yearText) + yearOffset;
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return `${year.toString().padStart(4, "0")}-${monthText}-${Math.min(day, lastDayOfMonth).toString().padStart(2, "0")}`;
+}
+
 export function getClimateDateRange(
   years: ClimateYearPreset,
   endDate = getYesterdayDate(),
@@ -143,17 +159,40 @@ export function getClimateDateRange(
     throw new RangeError("Climate range end date must be a valid ISO date.");
   }
 
-  const [endYear, monthText, dayText] = endDate.split("-");
-  const year = Number(endYear) - Number(years);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const startDay = Math.min(day, lastDayOfMonth);
-
   // Clamp leap-day ranges to the last valid day in the target month.
   return {
-    startDate: `${year.toString().padStart(4, "0")}-${monthText}-${startDay.toString().padStart(2, "0")}`,
+    startDate: shiftDateByYears(endDate, -Number(years)),
     endDate,
+  };
+}
+
+export function getClimateDatePickerBounds(
+  range: ClimateDateRange,
+  latestDate: string,
+): ClimateDatePickerBounds {
+  const hasValidEndDate = isValidDate(range.endDate);
+  const hasValidStartDate = isValidDate(range.startDate);
+  const endDate =
+    hasValidEndDate && range.endDate < latestDate ? range.endDate : latestDate;
+  const startDate =
+    hasValidStartDate && range.startDate > CLIMATE_MIN_DATE
+      ? range.startDate
+      : CLIMATE_MIN_DATE;
+  const earliestStartDate = hasValidEndDate
+    ? shiftDateByYears(endDate, -20)
+    : CLIMATE_MIN_DATE;
+  const latestEndDate = hasValidStartDate
+    ? shiftDateByYears(startDate, 20)
+    : latestDate;
+
+  return {
+    startMin:
+      earliestStartDate > CLIMATE_MIN_DATE
+        ? earliestStartDate
+        : CLIMATE_MIN_DATE,
+    startMax: endDate,
+    endMin: startDate,
+    endMax: latestEndDate < latestDate ? latestEndDate : latestDate,
   };
 }
 
@@ -175,6 +214,9 @@ export function validateClimateDateRange(
   }
   if (range.startDate > range.endDate) {
     return "Start date must be on or before the end date.";
+  }
+  if (range.startDate < getClimateDateRange("20", range.endDate).startDate) {
+    return "Date range cannot exceed 20 years.";
   }
   return null;
 }

@@ -3,6 +3,7 @@ import type { ArchiveResponse, GeocodingResult } from "../../api/types";
 import { unitSystems } from "../settings/unitSettingsStore";
 import {
   areSameCity,
+  getClimateDatePickerBounds,
   getCityLabel,
   getCompactCityLabel,
   getClimateDateRange,
@@ -94,6 +95,7 @@ describe("climateData", () => {
     const oneYear = getClimateDateRange("1", "2024-02-29");
     const fiveYears = getClimateDateRange("5", "2024-02-29");
     const tenYears = getClimateDateRange("10", "2024-02-29");
+    const twentyYears = getClimateDateRange("20", "2024-02-29");
 
     // assert
     expect(yesterday).toBe("2024-02-29");
@@ -103,6 +105,72 @@ describe("climateData", () => {
     });
     expect(fiveYears.startDate).toBe("2019-02-28");
     expect(tenYears.startDate).toBe("2014-02-28");
+    expect(twentyYears.startDate).toBe("2004-02-29");
+  });
+
+  it("bounds both date inputs to the maximum range and available archive dates", () => {
+    // arrange
+    const latestDate = "2024-03-01";
+    const twentyYearRange = {
+      startDate: "2000-03-01",
+      endDate: "2020-03-01",
+    };
+    const archiveBoundaryRange = {
+      startDate: "1940-01-01",
+      endDate: "1950-01-01",
+    };
+    const missingStartRange = {
+      startDate: "",
+      endDate: "2024-03-01",
+    };
+    const missingEndRange = {
+      startDate: "2000-01-01",
+      endDate: "",
+    };
+
+    // act
+    const twentyYearBounds = getClimateDatePickerBounds(
+      twentyYearRange,
+      latestDate,
+    );
+    const archiveBoundaryBounds = getClimateDatePickerBounds(
+      archiveBoundaryRange,
+      latestDate,
+    );
+    const missingStartBounds = getClimateDatePickerBounds(
+      missingStartRange,
+      latestDate,
+    );
+    const missingEndBounds = getClimateDatePickerBounds(
+      missingEndRange,
+      latestDate,
+    );
+
+    // assert
+    expect(twentyYearBounds).toEqual({
+      startMin: "2000-03-01",
+      startMax: "2020-03-01",
+      endMin: "2000-03-01",
+      endMax: "2020-03-01",
+    });
+    expect(archiveBoundaryBounds).toEqual({
+      startMin: "1940-01-01",
+      startMax: "1950-01-01",
+      endMin: "1940-01-01",
+      endMax: "1960-01-01",
+    });
+    expect(missingStartBounds).toEqual({
+      startMin: "2004-03-01",
+      startMax: latestDate,
+      endMin: "1940-01-01",
+      endMax: latestDate,
+    });
+    expect(missingEndBounds).toEqual({
+      startMin: "1940-01-01",
+      startMax: latestDate,
+      endMin: "2000-01-01",
+      endMax: "2020-01-01",
+    });
   });
 
   it("rejects an invalid preset end date", () => {
@@ -152,8 +220,16 @@ describe("climateData", () => {
       { startDate: "2024-02-02", endDate: "2024-02-01" },
       latestDate,
     );
+    const tooWide = validateClimateDateRange(
+      { startDate: "2003-03-01", endDate: "2024-03-01" },
+      latestDate,
+    );
+    const maximumRange = validateClimateDateRange(
+      { startDate: "2004-03-01", endDate: "2024-03-01" },
+      latestDate,
+    );
     const valid = validateClimateDateRange(
-      { startDate: "1940-01-01", endDate: latestDate },
+      { startDate: "2024-02-01", endDate: latestDate },
       latestDate,
     );
 
@@ -166,6 +242,8 @@ describe("climateData", () => {
     expect(tooEarly).toBe("Start date must be 1940-01-01 or later.");
     expect(tooLate).toBe("End date must be yesterday or earlier.");
     expect(reversed).toBe("Start date must be on or before the end date.");
+    expect(tooWide).toBe("Date range cannot exceed 20 years.");
+    expect(maximumRange).toBeNull();
     expect(valid).toBeNull();
   });
 

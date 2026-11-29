@@ -111,7 +111,63 @@ describe("fetchForecast", () => {
       await expect(request).rejects.toMatchObject<Partial<OpenMeteoApiError>>({
         name: "OpenMeteoApiError",
         status: 400,
-        message: "Bad Request",
+        message: "Invalid request",
+      });
+    });
+    it("preserves the API reason for rate-limit errors", async () => {
+      //arrange
+      server.use(
+        http.get("https://api.open-meteo.com/v1/forecast", () =>
+          HttpResponse.json(
+            {
+              error: true,
+              reason:
+                "Minutely API request limit exceeded. Please try again in one minute.",
+            },
+            { status: 429 },
+          ),
+        ),
+      );
+
+      //act
+      const request = fetchForecast(
+        { latitude: 0, longitude: 0, units },
+        signal,
+      );
+
+      //assert
+      await expect(request).rejects.toMatchObject({
+        status: 429,
+        message:
+          "Minutely API request limit exceeded. Please try again in one minute.",
+      });
+    });
+    it.each([
+      ["malformed JSON", "not-json"],
+      ["a JSON string", JSON.stringify("failure")],
+      ["a JSON null", "null"],
+      ["a response without a reason", JSON.stringify({ error: true })],
+      ["a non-string reason", JSON.stringify({ reason: 429 })],
+      ["an empty reason", JSON.stringify({ reason: "" })],
+    ])("uses the status fallback for %s", async (_, body) => {
+      //arrange
+      server.use(
+        http.get(
+          "https://api.open-meteo.com/v1/forecast",
+          () => new Response(body, { status: 500, statusText: "" }),
+        ),
+      );
+
+      //act
+      const request = fetchForecast(
+        { latitude: 0, longitude: 0, units },
+        signal,
+      );
+
+      //assert
+      await expect(request).rejects.toMatchObject({
+        status: 500,
+        message: "Internal Server Error",
       });
     });
     it("uses the status code when an error response has no status text", async () => {

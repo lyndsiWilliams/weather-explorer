@@ -15,7 +15,7 @@ import {
 } from "ag-grid-community";
 import { AgGridProvider, AgGridReact } from "ag-grid-react";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
-import { fetchArchive } from "../../api/openMeteo";
+import { fetchArchive, OpenMeteoApiError } from "../../api/openMeteo";
 import type { GeocodingResult, WeatherUnits } from "../../api/types";
 import { retryDelay, shouldRetryRequest } from "../../api/queryRetry";
 import { CitySearch } from "../search/CitySearch";
@@ -23,6 +23,7 @@ import { formatWeatherValue } from "../weather/formatWeatherValue";
 import {
   areSameCity,
   CLIMATE_MIN_DATE,
+  getClimateDatePickerBounds,
   getCityLabel,
   getClimateDateRange,
   getClimateUnits,
@@ -101,6 +102,7 @@ export function ClimateExplorer({ city, units }: ClimateExplorerProps) {
   const [chartDate, setChartDate] = useState<string | null>(null);
   const gridApiRef = useRef<GridApi<ClimateRow> | null>(null);
   const latestDate = getYesterdayDate();
+  const datePickerBounds = getClimateDatePickerBounds(dateRange, latestDate);
   const rangeError = validateClimateDateRange(dateRange, latestDate);
   const cities = useMemo(
     () =>
@@ -220,7 +222,7 @@ export function ClimateExplorer({ city, units }: ClimateExplorerProps) {
   }
 
   function updateRangePreset(value: string) {
-    if (value === "1" || value === "5" || value === "10") {
+    if (value === "1" || value === "5" || value === "10" || value === "20") {
       setRangePreset(value);
       setDateRange(getClimateDateRange(value));
     } else if (value === "custom") {
@@ -335,6 +337,7 @@ export function ClimateExplorer({ city, units }: ClimateExplorerProps) {
             <option value="1">Past year</option>
             <option value="5">Past 5 years</option>
             <option value="10">Past 10 years</option>
+            <option value="20">Past 20 years</option>
             <option value="custom">Custom range</option>
           </select>
           <div className="mt-3 grid grid-cols-2 gap-3">
@@ -348,8 +351,8 @@ export function ClimateExplorer({ city, units }: ClimateExplorerProps) {
               <input
                 className="mt-1 w-full rounded-md border border-slate-300 px-2 py-2"
                 id="climate-start-date"
-                max={latestDate}
-                min={CLIMATE_MIN_DATE}
+                max={datePickerBounds.startMax}
+                min={datePickerBounds.startMin}
                 onChange={(event) =>
                   updateCustomDate("startDate", event.currentTarget.value)
                 }
@@ -367,8 +370,8 @@ export function ClimateExplorer({ city, units }: ClimateExplorerProps) {
               <input
                 className="mt-1 w-full rounded-md border border-slate-300 px-2 py-2"
                 id="climate-end-date"
-                max={latestDate}
-                min={CLIMATE_MIN_DATE}
+                max={datePickerBounds.endMax}
+                min={datePickerBounds.endMin}
                 onChange={(event) =>
                   updateCustomDate("endDate", event.currentTarget.value)
                 }
@@ -384,7 +387,7 @@ export function ClimateExplorer({ city, units }: ClimateExplorerProps) {
           ) : (
             <p className="mt-2 text-sm text-slate-600">
               Archive data is available from {CLIMATE_MIN_DATE} through{" "}
-              {latestDate}.
+              {latestDate}. Custom ranges can span up to 20 years.
             </p>
           )}
         </section>
@@ -415,7 +418,10 @@ export function ClimateExplorer({ city, units }: ClimateExplorerProps) {
                 ) : query.status === "error" ? (
                   <span className="flex items-center gap-2">
                     <span className="text-red-700" role="alert">
-                      Historical data could not be loaded.
+                      {query.error instanceof OpenMeteoApiError &&
+                      query.error.status === 429
+                        ? query.error.message
+                        : "Historical data could not be loaded."}
                     </span>
                     <button
                       className="cursor-pointer rounded px-2 py-1 font-medium text-sky-800 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-700"

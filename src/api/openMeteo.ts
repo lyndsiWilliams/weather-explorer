@@ -55,12 +55,37 @@ export class OpenMeteoApiError extends Error {
   }
 }
 
+async function getErrorMessage(response: Response): Promise<string> {
+  const fallbackMessage =
+    response.statusText || `Request failed with status ${response.status}`;
+  const responseText = await response.text();
+  if (!responseText) return fallbackMessage;
+
+  let errorBody: unknown;
+  try {
+    errorBody = JSON.parse(responseText);
+  } catch {
+    return fallbackMessage;
+  }
+
+  if (
+    typeof errorBody === "object" &&
+    errorBody !== null &&
+    "reason" in errorBody &&
+    typeof errorBody.reason === "string" &&
+    errorBody.reason.trim()
+  ) {
+    return errorBody.reason;
+  }
+
+  return fallbackMessage;
+}
+
 async function requestJson<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal });
 
   if (!response.ok) {
-    const message =
-      response.statusText || `Request failed with status ${response.status}`;
+    const message = await getErrorMessage(response);
     throw new OpenMeteoApiError(response.status, message);
   }
 

@@ -272,6 +272,27 @@ describe("ClimateExplorer", () => {
     const fiveYearRange = getClimateDateRange("5");
     const fiveYearRequest = requestUrls[1];
     if (!fiveYearRequest) throw new Error("Five-year request not found");
+    fireEvent.change(preset, { target: { value: "20" } });
+    await waitFor(() => expect(requestUrls.length).toBe(3));
+    const twentyYearRequest = requestUrls[2];
+    if (!twentyYearRequest) throw new Error("Twenty-year request not found");
+    const twentyYearRange = getClimateDateRange("20");
+    expect(screen.getByLabelText("Start date")).toHaveAttribute(
+      "min",
+      twentyYearRange.startDate,
+    );
+    expect(screen.getByLabelText("Start date")).toHaveAttribute(
+      "max",
+      twentyYearRange.endDate,
+    );
+    expect(screen.getByLabelText("End date")).toHaveAttribute(
+      "min",
+      twentyYearRange.startDate,
+    );
+    expect(screen.getByLabelText("End date")).toHaveAttribute(
+      "max",
+      twentyYearRange.endDate,
+    );
     fireEvent.change(preset, { target: { value: "custom" } });
     expect(preset).toHaveValue("custom");
 
@@ -300,6 +321,12 @@ describe("ClimateExplorer", () => {
     );
     expect(fiveYearRequest.searchParams.get("end_date")).toBe(
       fiveYearRange.endDate,
+    );
+    expect(twentyYearRequest.searchParams.get("start_date")).toBe(
+      twentyYearRange.startDate,
+    );
+    expect(twentyYearRequest.searchParams.get("end_date")).toBe(
+      twentyYearRange.endDate,
     );
     expect(preset).toHaveValue("custom");
     expect(invalidRangeMessage).toContain(
@@ -353,6 +380,38 @@ describe("ClimateExplorer", () => {
         "Some city archives could not be loaded; successful results remain available.",
       ),
     ).not.toBeInTheDocument();
+  });
+
+  it("explains when an archive request reaches the API rate limit", async () => {
+    // arrange
+    server.use(
+      http.get(
+        "https://archive-api.open-meteo.com/v1/archive",
+        ({ request }) => {
+          const url = new URL(request.url);
+          if (url.searchParams.get("latitude") === "34.05") {
+            return HttpResponse.json(
+              {
+                reason:
+                  "Minutely API request limit exceeded. Please try again in one minute.",
+              },
+              { status: 429 },
+            );
+          }
+          return respondWithArchive(request);
+        },
+      ),
+    );
+    renderExplorer();
+    await screen.findByText(/Showing 2 of 2 daily records/);
+
+    // act
+    fireEvent.click(screen.getByRole("button", { name: "Add Los Angeles" }));
+
+    // assert
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Minutely API request limit exceeded. Please try again in one minute.",
+    );
   });
 
   it("reports an empty archive result without rendering the grid", async () => {
