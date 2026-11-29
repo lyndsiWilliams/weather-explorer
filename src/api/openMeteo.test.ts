@@ -19,27 +19,33 @@ const signal = new AbortController().signal;
 
 describe("searchCities", () => {
   it("requests eight English-language matches and accepts an empty result", async () => {
+    //arrange
+    let requestUrl: URL | undefined;
     server.use(
       http.get(
         "https://geocoding-api.open-meteo.com/v1/search",
         ({ request }) => {
-          const url = new URL(request.url);
-
-          expect(url.searchParams.get("name")).toBe("Springfield");
-          expect(url.searchParams.get("count")).toBe("8");
-          expect(url.searchParams.get("language")).toBe("en");
+          requestUrl = new URL(request.url);
 
           return HttpResponse.json({});
         },
       ),
     );
 
-    await expect(searchCities("Springfield", signal)).resolves.toEqual({});
+    //act
+    const result = await searchCities("Springfield", signal);
+    //assert
+    expect(result).toEqual({});
+    expect(requestUrl?.searchParams.get("name")).toBe("Springfield");
+    expect(requestUrl?.searchParams.get("count")).toBe("8");
+    expect(requestUrl?.searchParams.get("language")).toBe("en");
   });
 });
 
 describe("fetchForecast", () => {
   it("requests the configured current, hourly, daily, and unit values", async () => {
+    //arrange
+    let requestUrl: URL | undefined;
     const request: ForecastRequest = {
       latitude: 42.36,
       longitude: -71.06,
@@ -48,25 +54,7 @@ describe("fetchForecast", () => {
 
     server.use(
       http.get("https://api.open-meteo.com/v1/forecast", ({ request }) => {
-        const url = new URL(request.url);
-
-        expect(url.searchParams.get("latitude")).toBe("42.36");
-        expect(url.searchParams.get("longitude")).toBe("-71.06");
-        expect(url.searchParams.get("current")).toBe(
-          "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,is_day",
-        );
-        expect(url.searchParams.get("hourly")).toBe(
-          "temperature_2m,relative_humidity_2m,precipitation,precipitation_probability,weather_code,wind_speed_10m",
-        );
-        expect(url.searchParams.get("daily")).toBe(
-          "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset",
-        );
-        expect(url.searchParams.get("past_days")).toBe("30");
-        expect(url.searchParams.get("forecast_days")).toBe("16");
-        expect(url.searchParams.get("timezone")).toBe("auto");
-        expect(url.searchParams.get("temperature_unit")).toBe("fahrenheit");
-        expect(url.searchParams.get("wind_speed_unit")).toBe("mph");
-        expect(url.searchParams.get("precipitation_unit")).toBe("inch");
+        requestUrl = new URL(request.url);
 
         return HttpResponse.json({
           timezone: "America/New_York",
@@ -78,13 +66,33 @@ describe("fetchForecast", () => {
       }),
     );
 
+    //act
     const result = await fetchForecast(request, signal);
 
+    //assert
     expect(result.timezone).toBe("America/New_York");
     expect(result.utc_offset_seconds).toBe(-14400);
+    expect(requestUrl?.searchParams.get("latitude")).toBe("42.36");
+    expect(requestUrl?.searchParams.get("longitude")).toBe("-71.06");
+    expect(requestUrl?.searchParams.get("current")).toBe(
+      "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,is_day",
+    );
+    expect(requestUrl?.searchParams.get("hourly")).toBe(
+      "temperature_2m,relative_humidity_2m,precipitation,precipitation_probability,weather_code,wind_speed_10m",
+    );
+    expect(requestUrl?.searchParams.get("daily")).toBe(
+      "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset",
+    );
+    expect(requestUrl?.searchParams.get("past_days")).toBe("30");
+    expect(requestUrl?.searchParams.get("forecast_days")).toBe("16");
+    expect(requestUrl?.searchParams.get("timezone")).toBe("auto");
+    expect(requestUrl?.searchParams.get("temperature_unit")).toBe("fahrenheit");
+    expect(requestUrl?.searchParams.get("wind_speed_unit")).toBe("mph");
+    expect(requestUrl?.searchParams.get("precipitation_unit")).toBe("inch");
   });
   describe("error paths", () => {
     it("rejects unsuccessful responses with a typed API error", async () => {
+      //arrange
       server.use(
         http.get("https://api.open-meteo.com/v1/forecast", () =>
           HttpResponse.json(
@@ -94,15 +102,20 @@ describe("fetchForecast", () => {
         ),
       );
 
-      await expect(
-        fetchForecast({ latitude: 0, longitude: 0, units }, signal),
-      ).rejects.toMatchObject<Partial<OpenMeteoApiError>>({
+      //act
+      const request = fetchForecast(
+        { latitude: 0, longitude: 0, units },
+        signal,
+      );
+      //assert
+      await expect(request).rejects.toMatchObject<Partial<OpenMeteoApiError>>({
         name: "OpenMeteoApiError",
         status: 400,
         message: "Bad Request",
       });
     });
     it("uses the status code when an error response has no status text", async () => {
+      //arrange
       vi.stubGlobal(
         "fetch",
         vi
@@ -112,9 +125,13 @@ describe("fetchForecast", () => {
           ),
       );
 
-      await expect(
-        fetchForecast({ latitude: 0, longitude: 0, units }, signal),
-      ).rejects.toMatchObject({
+      //act
+      const request = fetchForecast(
+        { latitude: 0, longitude: 0, units },
+        signal,
+      );
+      //assert
+      await expect(request).rejects.toMatchObject({
         status: 500,
         message: "Request failed with status 500",
       });
@@ -124,6 +141,8 @@ describe("fetchForecast", () => {
 
 describe("fetchArchive", () => {
   it("requests daily historical data for the requested date range and units", async () => {
+    //arrange
+    let requestUrl: URL | undefined;
     const request: ArchiveRequest = {
       latitude: 42.36,
       longitude: -71.06,
@@ -136,19 +155,7 @@ describe("fetchArchive", () => {
       http.get(
         "https://archive-api.open-meteo.com/v1/archive",
         ({ request }) => {
-          const url = new URL(request.url);
-
-          expect(url.searchParams.get("latitude")).toBe("42.36");
-          expect(url.searchParams.get("longitude")).toBe("-71.06");
-          expect(url.searchParams.get("start_date")).toBe("2020-01-01");
-          expect(url.searchParams.get("end_date")).toBe("2020-12-31");
-          expect(url.searchParams.get("daily")).toBe(
-            "temperature_2m_max,temperature_2m_min,precipitation_sum",
-          );
-          expect(url.searchParams.get("timezone")).toBe("auto");
-          expect(url.searchParams.get("temperature_unit")).toBe("fahrenheit");
-          expect(url.searchParams.get("wind_speed_unit")).toBe("mph");
-          expect(url.searchParams.get("precipitation_unit")).toBe("inch");
+          requestUrl = new URL(request.url);
 
           return HttpResponse.json({
             timezone: "America/New_York",
@@ -163,8 +170,21 @@ describe("fetchArchive", () => {
       ),
     );
 
+    //act
     const result = await fetchArchive(request, signal);
 
+    //assert
     expect(result.daily.time).toEqual(["2020-01-01"]);
+    expect(requestUrl?.searchParams.get("latitude")).toBe("42.36");
+    expect(requestUrl?.searchParams.get("longitude")).toBe("-71.06");
+    expect(requestUrl?.searchParams.get("start_date")).toBe("2020-01-01");
+    expect(requestUrl?.searchParams.get("end_date")).toBe("2020-12-31");
+    expect(requestUrl?.searchParams.get("daily")).toBe(
+      "temperature_2m_max,temperature_2m_min,precipitation_sum",
+    );
+    expect(requestUrl?.searchParams.get("timezone")).toBe("auto");
+    expect(requestUrl?.searchParams.get("temperature_unit")).toBe("fahrenheit");
+    expect(requestUrl?.searchParams.get("wind_speed_unit")).toBe("mph");
+    expect(requestUrl?.searchParams.get("precipitation_unit")).toBe("inch");
   });
 });

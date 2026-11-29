@@ -32,12 +32,18 @@ describe("getWeatherCondition", () => {
     { code: 96, label: "Thunderstorm with hail", icon: "thunderstorm-hail" },
     { code: 99, label: "Thunderstorm with hail", icon: "thunderstorm-hail" },
   ])("maps code $code to its condition", ({ code, label, icon }) => {
-    expect(getWeatherCondition(code)).toEqual({ label, icon });
+    // arrange & act
+    const condition = getWeatherCondition(code);
+    //assert
+    expect(condition).toEqual({ label, icon });
   });
   it.each([null, -1, 100])(
     "returns an unknown condition for unsupported code %s",
     (code) => {
-      expect(getWeatherCondition(code)).toEqual({
+      // arrange & act
+      const condition = getWeatherCondition(code);
+      //assert
+      expect(condition).toEqual({
         label: "Unknown conditions",
         icon: "unknown",
       });

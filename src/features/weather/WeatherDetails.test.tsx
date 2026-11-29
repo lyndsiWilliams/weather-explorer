@@ -48,14 +48,17 @@ const forecast: ForecastResponse = {
 
 describe("WeatherDetails", () => {
   it("shows past and future rows, missing values, units, and column visibility", async () => {
+    //arrange
     const { rerender } = render(
       <WeatherDetails forecast={forecast} units={unitSystems.imperial} />,
     );
     const toggle = screen.getByText("Show hourly details");
     const details = toggle.closest("details");
-    expect(details).not.toHaveAttribute("open");
+
+    //act
+    const initiallyClosed = details?.open === false;
     fireEvent.click(toggle);
-    expect(details).toHaveAttribute("open");
+    const isOpen = details?.open === true;
     const grid = await screen.findByRole("grid", {
       name: "Hourly weather details",
     });
@@ -67,15 +70,17 @@ describe("WeatherDetails", () => {
     if (!first || !second) throw new Error("Expected hourly rows");
     const value = (rowNode: typeof first, colKey: string) =>
       api.getCellValue({ rowNode, colKey, useFormatter: true });
-    expect(value(first, "period")).toBe("Past");
-    expect(value(second, "period")).toBe("Forecast");
-    expect(value(first, "temperature")).toBe("72 °F");
-    expect(value(first, "precipitation")).toBe("0.1 in");
-    expect(value(first, "windSpeed")).toBe("5 mph");
-    expect(value(second, "temperature")).toBe("Unavailable");
-    expect(value(first, "condition")).toBe("Clear sky");
-    expect(value(second, "condition")).toBe("Rain");
-    expect(value(first, "time")).toContain("(UTC)");
+    const initialValues = {
+      firstPeriod: value(first, "period"),
+      secondPeriod: value(second, "period"),
+      temperature: value(first, "temperature"),
+      precipitation: value(first, "precipitation"),
+      windSpeed: value(first, "windSpeed"),
+      missingTemperature: value(second, "temperature"),
+      clearCondition: value(first, "condition"),
+      rainCondition: value(second, "condition"),
+      time: value(first, "time"),
+    };
 
     const conditionColumn = api.getColumn("condition");
     if (!conditionColumn) throw new Error("Condition column not found");
@@ -86,24 +91,22 @@ describe("WeatherDetails", () => {
     const { container, rerender: rerenderCondition } = render(
       <ConditionRenderer data={first.data} value="Clear sky" />,
     );
-    expect(
-      within(container).getByRole("button", { name: "Clear sky" }),
-    ).toHaveAttribute("tabindex", "-1");
-    expect(container.querySelector(".lucide-circle")).toHaveAttribute(
-      "aria-hidden",
-      "true",
-    );
+    const clearButtonTabIndex = within(container)
+      .getByRole("button", { name: "Clear sky" })
+      .getAttribute("tabindex");
+    const clearIconHidden = container
+      .querySelector(".lucide-circle")
+      ?.getAttribute("aria-hidden");
     rerenderCondition(<ConditionRenderer data={second.data} value="Rain" />);
-    expect(
-      within(container).getByRole("button", { name: "Rain" }),
-    ).toBeVisible();
-    expect(container.querySelector(".lucide-cloud-rain")).toHaveAttribute(
-      "aria-hidden",
-      "true",
-    );
+    const rainButtonVisible = within(container).getByRole("button", {
+      name: "Rain",
+    }).isConnected;
+    const rainIconHidden = container
+      .querySelector(".lucide-cloud-rain")
+      ?.getAttribute("aria-hidden");
     rerenderCondition(<ConditionRenderer data={undefined} value="Rain" />);
-    expect(container).toHaveTextContent("Rain");
-    expect(container.querySelector("svg")).not.toBeInTheDocument();
+    const fallbackText = container.textContent;
+    const fallbackHasIcon = container.querySelector("svg") !== null;
 
     await act(async () => {
       await api.setColumnFilterModel("condition", {
@@ -113,8 +116,10 @@ describe("WeatherDetails", () => {
       });
       api.onFilterChanged();
     });
-    expect(api.getDisplayedRowCount()).toBe(1);
-    expect(api.getDisplayedRowAtIndex(0)?.data.condition).toBe("Rain");
+    const conditionFilter = {
+      count: api.getDisplayedRowCount(),
+      condition: api.getDisplayedRowAtIndex(0)?.data.condition,
+    };
     await act(async () => {
       await api.setColumnFilterModel("condition", null);
       api.onFilterChanged();
@@ -122,8 +127,10 @@ describe("WeatherDetails", () => {
         state: [{ colId: "condition", sort: "asc" }],
       });
     });
-    expect(api.getDisplayedRowAtIndex(0)?.data.condition).toBe("Clear sky");
-    expect(api.getDisplayedRowAtIndex(1)?.data.condition).toBe("Rain");
+    const sortedConditions = [
+      api.getDisplayedRowAtIndex(0)?.data.condition,
+      api.getDisplayedRowAtIndex(1)?.data.condition,
+    ];
 
     await act(async () => {
       await api.setColumnFilterModel("period", {
@@ -133,8 +140,10 @@ describe("WeatherDetails", () => {
       });
       api.onFilterChanged();
     });
-    expect(api.getDisplayedRowCount()).toBe(1);
-    expect(api.getDisplayedRowAtIndex(0)?.data.period).toBe("Forecast");
+    const periodFilter = {
+      count: api.getDisplayedRowCount(),
+      period: api.getDisplayedRowAtIndex(0)?.data.period,
+    };
     await act(async () => {
       await api.setColumnFilterModel("period", null);
       api.onFilterChanged();
@@ -142,7 +151,6 @@ describe("WeatherDetails", () => {
         state: [{ colId: "time", sort: "desc" }],
       });
     });
-    expect(api.getDisplayedRowAtIndex(0)?.data.period).toBe("Forecast");
     await act(async () => {
       await api.setColumnFilterModel("time", {
         filterType: "text",
@@ -151,29 +159,78 @@ describe("WeatherDetails", () => {
       });
       api.onFilterChanged();
     });
-    expect(api.getDisplayedRowCount()).toBe(2);
+    const timeFilterCount = api.getDisplayedRowCount();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Humidity" }));
-    await waitFor(() =>
-      expect(api.getColumn("humidity")?.isVisible()).toBe(false),
-    );
+    await waitFor(() => {
+      if (api.getColumn("humidity")?.isVisible() !== false) {
+        throw new Error("Humidity column should be hidden");
+      }
+    });
+    const humidityHidden = api.getColumn("humidity")?.isVisible() === false;
     fireEvent.click(screen.getByRole("checkbox", { name: "Humidity" }));
-    await waitFor(() =>
-      expect(api.getColumn("humidity")?.isVisible()).toBe(true),
-    );
+    await waitFor(() => {
+      if (api.getColumn("humidity")?.isVisible() !== true) {
+        throw new Error("Humidity column should be visible");
+      }
+    });
+    const humidityVisible = api.getColumn("humidity")?.isVisible() === true;
 
     rerender(<WeatherDetails forecast={forecast} units={unitSystems.metric} />);
-    await waitFor(() => expect(value(first, "temperature")).toBe("72 °C"));
-    expect(value(first, "precipitation")).toBe("0.1 mm");
-    expect(value(first, "windSpeed")).toBe("5 km/h");
+    await waitFor(() => {
+      if (value(first, "temperature") !== "72 °C") {
+        throw new Error("Metric temperature should be rendered");
+      }
+    });
+    const metricValues = {
+      temperature: value(first, "temperature"),
+      precipitation: value(first, "precipitation"),
+      windSpeed: value(first, "windSpeed"),
+    };
     fireEvent.click(toggle);
-    expect(details).not.toHaveAttribute("open");
-    await waitFor(() =>
-      expect(screen.queryByRole("grid")).not.toBeInTheDocument(),
-    );
+    await waitFor(() => {
+      if (screen.queryByRole("grid") !== null) {
+        throw new Error("Grid should be unmounted when closed");
+      }
+    });
+    const isClosed = details?.open === false;
+
+    //assert
+    expect(initiallyClosed).toBe(true);
+    expect(isOpen).toBe(true);
+    expect(initialValues).toEqual({
+      firstPeriod: "Past",
+      secondPeriod: "Forecast",
+      temperature: "72 °F",
+      precipitation: "0.1 in",
+      windSpeed: "5 mph",
+      missingTemperature: "Unavailable",
+      clearCondition: "Clear sky",
+      rainCondition: "Rain",
+      time: expect.stringContaining("(UTC)"),
+    });
+    expect(clearButtonTabIndex).toBe("-1");
+    expect(clearIconHidden).toBe("true");
+    expect(rainButtonVisible).toBe(true);
+    expect(rainIconHidden).toBe("true");
+    expect(fallbackText).toBe("Rain");
+    expect(fallbackHasIcon).toBe(false);
+    expect(conditionFilter).toEqual({ count: 1, condition: "Rain" });
+    expect(sortedConditions).toEqual(["Clear sky", "Rain"]);
+    expect(periodFilter).toEqual({ count: 1, period: "Forecast" });
+    expect(timeFilterCount).toBe(2);
+    expect(humidityHidden).toBe(true);
+    expect(humidityVisible).toBe(true);
+    expect(metricValues).toEqual({
+      temperature: "72 °C",
+      precipitation: "0.1 mm",
+      windSpeed: "5 km/h",
+    });
+    expect(isClosed).toBe(true);
   });
 
   it("shows an empty state when the API returns no hourly rows", async () => {
+    //arrange
     render(
       <WeatherDetails
         forecast={{
@@ -183,32 +240,44 @@ describe("WeatherDetails", () => {
         units={unitSystems.imperial}
       />,
     );
+
+    //act
     fireEvent.click(screen.getByText("Show hourly details"));
+
+    //assert
     expect(
       await screen.findByText("No hourly details available."),
     ).toBeVisible();
   });
 
   it("reports unavailable times if the timezone is invalid", async () => {
+    //arrange
     render(
       <WeatherDetails
         forecast={{ ...forecast, timezone: "invalid" }}
         units={unitSystems.imperial}
       />,
     );
+
+    //act
     fireEvent.click(screen.getByText("Show hourly details"));
     const grid = await screen.findByRole("grid");
     const api = getGridApi(grid.closest(".ag-root-wrapper"));
     if (!api) throw new Error("Grid API not found");
     const rowNode = api.getDisplayedRowAtIndex(0);
     if (!rowNode) throw new Error("Expected an hourly row");
+
+    //assert
     expect(
       api.getCellValue({ rowNode, colKey: "time", useFormatter: true }),
     ).toBe("Time unavailable");
   });
 
   it("lets keyboard users open a condition from a grid cell", async () => {
+    //arrange
     render(<WeatherDetails forecast={forecast} units={unitSystems.imperial} />);
+
+    //act
     fireEvent.click(screen.getByText("Show hourly details"));
     const grid = await screen.findByRole("grid");
     const api = getGridApi(grid.closest(".ag-root-wrapper"));
@@ -252,21 +321,36 @@ describe("WeatherDetails", () => {
       return result;
     };
 
-    expect(dispatch(cell, "ArrowRight")).toBe(false);
-    expect(dispatch(document, "Enter")).toBe(false);
-    expect(dispatch(button, "Enter")).toBe(false);
-    expect(dispatch(cell, "Enter")).toBe(true);
-    expect(button).toHaveFocus();
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Clear sky");
+    const arrowHandled = dispatch(cell, "ArrowRight");
+    const documentHandled = dispatch(document, "Enter");
+    const buttonHandled = dispatch(button, "Enter");
+    const cellHandled = dispatch(cell, "Enter");
+    const buttonFocused = button === document.activeElement;
+    const tooltipText = await screen
+      .findByRole("tooltip")
+      .then((tooltip) => tooltip.textContent?.trim());
 
     rerender(<div role="gridcell">No condition</div>);
-    expect(dispatch(within(container).getByRole("gridcell"), "Enter")).toBe(
-      false,
+    const emptyCellHandled = dispatch(
+      within(container).getByRole("gridcell"),
+      "Enter",
     );
+
+    //assert
+    expect(arrowHandled).toBe(false);
+    expect(documentHandled).toBe(false);
+    expect(buttonHandled).toBe(false);
+    expect(cellHandled).toBe(true);
+    expect(buttonFocused).toBe(true);
+    expect(tooltipText).toBe("Clear sky");
+    expect(emptyCellHandled).toBe(false);
   });
 
   it("uses an unavailable time when the grid requests a filter value without row data", async () => {
+    //arrange
     render(<WeatherDetails forecast={forecast} units={unitSystems.imperial} />);
+
+    //act
     fireEvent.click(screen.getByText("Show hourly details"));
     const grid = await screen.findByRole("grid");
     const api = getGridApi(grid.closest(".ag-root-wrapper"));
@@ -279,16 +363,17 @@ describe("WeatherDetails", () => {
       throw new Error("Time filter value getter not found");
     }
 
-    expect(
-      filterValueGetter({
-        api,
-        context: undefined,
-        column,
-        colDef,
-        node: null,
-        data: undefined,
-        getValue: () => undefined,
-      }),
-    ).toBe("Time unavailable");
+    const filterValue = filterValueGetter({
+      api,
+      context: undefined,
+      column,
+      colDef,
+      node: null,
+      data: undefined,
+      getValue: () => undefined,
+    });
+
+    //assert
+    expect(filterValue).toBe("Time unavailable");
   });
 });

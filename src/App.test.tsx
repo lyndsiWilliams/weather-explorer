@@ -14,8 +14,9 @@ describe("App", () => {
   });
   describe("successful navigation", () => {
     it("renders the dashboard heading and introduction", () => {
+      // arrange & act
       render(<App />, { wrapper: createQueryWrapper() });
-
+      //assert
       expect(
         screen.getByRole("heading", { level: 1, name: "Weather Explorer" }),
       ).toBeInTheDocument();
@@ -27,6 +28,7 @@ describe("App", () => {
       ).toBeVisible();
     });
     it("shows the selected city after a search result is chosen", async () => {
+      //arrange
       server.use(
         http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
           HttpResponse.json({
@@ -61,6 +63,7 @@ describe("App", () => {
         ),
       );
 
+      //act
       render(<App />, { wrapper: createQueryWrapper() });
 
       const input = screen.getByRole("combobox", { name: "Search city" });
@@ -71,16 +74,13 @@ describe("App", () => {
       fireEvent.keyDown(input, { key: "ArrowDown" });
       fireEvent.keyDown(input, { key: "Enter" });
 
-      await waitFor(() =>
-        expect(
-          screen.getByRole("heading", {
-            name: "Current weather in Boston, United States",
-          }),
-        ).toBeInTheDocument(),
-      );
-      expect(await screen.findByText("Clear sky")).toBeInTheDocument();
-      expect(new URL(window.location.href).searchParams.get("city")).toBe(
-        "Boston",
+      const selectedHeading = await screen.findByRole("heading", {
+        name: "Current weather in Boston, United States",
+      });
+      await screen.findByText("Clear sky");
+      const clearSkyVisible = screen.queryByText("Clear sky") !== null;
+      const selectedCity = new URL(window.location.href).searchParams.get(
+        "city",
       );
 
       // Choosing the same city again shouldn't add a duplicate history entry.
@@ -89,10 +89,17 @@ describe("App", () => {
       fireEvent.click(
         await screen.findByRole("option", { name: "Boston, United States" }),
       );
-      expect(pushState).not.toHaveBeenCalled();
+      const duplicateHistoryCalls = pushState.mock.calls.length;
       pushState.mockRestore();
+
+      //assert
+      expect(selectedHeading).toBeInTheDocument();
+      expect(clearSkyVisible).toBe(true);
+      expect(selectedCity).toBe("Boston");
+      expect(duplicateHistoryCalls).toBe(0);
     });
     it("restores a shared city and follows browser back and forward", async () => {
+      //arrange
       const cityUrl =
         "/?city=Boston&cityId=1&latitude=42.36&longitude=-71.06&country=United+States";
       window.history.replaceState(null, "", "/?view=today#weather");
@@ -118,23 +125,49 @@ describe("App", () => {
         ),
       );
 
+      //act
       render(<App />, { wrapper: createQueryWrapper() });
       const input = screen.getByRole("combobox", { name: "Search city" });
-      expect(input).toHaveValue("Boston, United States");
-      expect(await screen.findByText("Clear sky")).toBeInTheDocument();
+      if (!(input instanceof HTMLInputElement)) {
+        throw new Error("City search control should be an input");
+      }
+      const initialCity = input.value;
+      await screen.findByText("Clear sky");
+      const initialWeatherVisible = screen.queryByText("Clear sky") !== null;
 
       fireEvent.change(input, { target: { value: "New" } });
       window.history.back();
-      await waitFor(() => expect(input).toHaveValue(""));
-      expect(screen.queryByText("Clear sky")).not.toBeInTheDocument();
-      expect(window.location.hash).toBe("#weather");
+      await waitFor(() => {
+        if (input.value !== "")
+          throw new Error("Expected empty city selection");
+      });
+      const cityAfterBack = input.value;
+      const weatherVisibleAfterBack = screen.queryByText("Clear sky") !== null;
+      const hashAfterBack = window.location.hash;
 
       window.history.forward();
-      await waitFor(() => expect(input).toHaveValue("Boston, United States"));
-      expect(await screen.findByText("Clear sky")).toBeInTheDocument();
+      await waitFor(() => {
+        if (input.value !== "Boston, United States") {
+          throw new Error("Expected shared city selection");
+        }
+      });
+      const cityAfterForward = input.value;
+      await screen.findByText("Clear sky");
+      const weatherVisibleAfterForward =
+        screen.queryByText("Clear sky") !== null;
+
+      //assert
+      expect(initialCity).toBe("Boston, United States");
+      expect(initialWeatherVisible).toBe(true);
+      expect(cityAfterBack).toBe("");
+      expect(weatherVisibleAfterBack).toBe(false);
+      expect(hashAfterBack).toBe("#weather");
+      expect(cityAfterForward).toBe("Boston, United States");
+      expect(weatherVisibleAfterForward).toBe(true);
     });
 
     it("restores shared units and tabs and navigates their history without changing saved units", async () => {
+      //arrange
       localStorage.setItem("weather-explorer-units", "imperial");
       window.history.replaceState(
         null,
@@ -166,107 +199,176 @@ describe("App", () => {
         }),
       );
 
+      //act
       render(<App />, { wrapper: createQueryWrapper() });
-      expect(screen.getByRole("tab", { name: "Forecast" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-      expect(screen.getByRole("radio", { name: /metric/i })).toBeChecked();
-      expect(
-        await screen.findByText("No daily forecast available."),
-      ).toBeVisible();
-      expect(requestedUnits).toEqual(["celsius"]);
-      expect(localStorage.getItem("weather-explorer-units")).toBe("imperial");
+      const initialTab = screen
+        .getByRole("tab", { name: "Forecast" })
+        .getAttribute("aria-selected");
+      const initialMetricSelection = screen
+        .getByRole("radio", { name: /metric/i })
+        .matches(":checked");
+      await screen.findByText("No daily forecast available.");
+      const emptyForecastVisible =
+        screen.queryByText("No daily forecast available.") !== null;
+      const initialRequestedUnits = [...requestedUnits];
+      const initialSavedUnits = localStorage.getItem("weather-explorer-units");
 
       fireEvent.click(screen.getByRole("tab", { name: "Today" }));
       fireEvent.click(screen.getByRole("radio", { name: /imperial/i }));
-      expect(new URL(window.location.href).searchParams.get("tab")).toBe(
-        "today",
-      );
-      expect(new URL(window.location.href).searchParams.get("units")).toBe(
-        "imperial",
-      );
-      expect(new URL(window.location.href).searchParams.get("other")).toBe(
-        "keep",
-      );
-      expect(window.location.hash).toBe("#weather");
+      const urlAfterSelection = new URL(window.location.href);
 
       window.history.back();
-      await waitFor(() =>
-        expect(screen.getByRole("radio", { name: /metric/i })).toBeChecked(),
-      );
-      expect(screen.getByRole("tab", { name: "Today" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
+      await waitFor(() => {
+        if (
+          !screen.getByRole("radio", { name: /metric/i }).matches(":checked")
+        ) {
+          throw new Error("Expected metric units after going back");
+        }
+      });
+      const viewAfterFirstBack = {
+        units: screen
+          .getByRole("radio", { name: /metric/i })
+          .matches(":checked"),
+        tab: screen
+          .getByRole("tab", { name: "Today" })
+          .getAttribute("aria-selected"),
+      };
+
       window.history.back();
-      await waitFor(() =>
-        expect(screen.getByRole("tab", { name: "Forecast" })).toHaveAttribute(
-          "aria-selected",
-          "true",
-        ),
-      );
+      await waitFor(() => {
+        if (
+          screen
+            .getByRole("tab", { name: "Forecast" })
+            .getAttribute("aria-selected") !== "true"
+        ) {
+          throw new Error("Expected forecast tab after going back");
+        }
+      });
+      const tabAfterSecondBack = screen
+        .getByRole("tab", { name: "Forecast" })
+        .getAttribute("aria-selected");
+
       window.history.forward();
-      await waitFor(() =>
-        expect(screen.getByRole("tab", { name: "Today" })).toHaveAttribute(
-          "aria-selected",
-          "true",
-        ),
-      );
+      await waitFor(() => {
+        if (
+          screen
+            .getByRole("tab", { name: "Today" })
+            .getAttribute("aria-selected") !== "true"
+        ) {
+          throw new Error("Expected today tab after going forward");
+        }
+      });
+      const tabAfterFirstForward = screen
+        .getByRole("tab", { name: "Today" })
+        .getAttribute("aria-selected");
+
       window.history.forward();
-      await waitFor(() =>
-        expect(screen.getByRole("radio", { name: /imperial/i })).toBeChecked(),
-      );
-      expect(localStorage.getItem("weather-explorer-units")).toBe("imperial");
+      await waitFor(() => {
+        if (
+          !screen.getByRole("radio", { name: /imperial/i }).matches(":checked")
+        ) {
+          throw new Error("Expected imperial units after going forward");
+        }
+      });
+      const finalImperialSelection = screen
+        .getByRole("radio", { name: /imperial/i })
+        .matches(":checked");
+      const finalSavedUnits = localStorage.getItem("weather-explorer-units");
+
+      //assert
+      expect(initialTab).toBe("true");
+      expect(initialMetricSelection).toBe(true);
+      expect(emptyForecastVisible).toBe(true);
+      expect(initialRequestedUnits).toEqual(["celsius"]);
+      expect(initialSavedUnits).toBe("imperial");
+      expect(urlAfterSelection.searchParams.get("tab")).toBe("today");
+      expect(urlAfterSelection.searchParams.get("units")).toBe("imperial");
+      expect(urlAfterSelection.searchParams.get("other")).toBe("keep");
+      expect(urlAfterSelection.hash).toBe("#weather");
+      expect(viewAfterFirstBack).toEqual({ units: true, tab: "true" });
+      expect(tabAfterSecondBack).toBe("true");
+      expect(tabAfterFirstForward).toBe("true");
+      expect(finalImperialSelection).toBe(true);
+      expect(finalSavedUnits).toBe("imperial");
     });
 
     it("preserves the displayed units when navigating back to a legacy URL", async () => {
+      //arrange
       window.history.replaceState(null, "", "/?other=legacy");
       window.history.pushState(null, "", "/?tab=forecast&units=metric");
+      //act
       render(<App />, { wrapper: createQueryWrapper() });
-      expect(screen.getByRole("radio", { name: /metric/i })).toBeChecked();
+      const initialUnits = screen
+        .getByRole("radio", { name: /metric/i })
+        .matches(":checked");
 
       window.history.back();
-      await waitFor(() =>
-        expect(screen.getByRole("radio", { name: /imperial/i })).toBeChecked(),
-      );
+      await waitFor(() => {
+        if (
+          !screen.getByRole("radio", { name: /imperial/i }).matches(":checked")
+        ) {
+          throw new Error("Expected saved units for legacy link");
+        }
+      });
+      const unitsAfterBack = screen
+        .getByRole("radio", { name: /imperial/i })
+        .matches(":checked");
+
       fireEvent.click(screen.getByRole("radio", { name: /metric/i }));
       window.history.back();
-      await waitFor(() =>
-        expect(screen.getByRole("radio", { name: /imperial/i })).toBeChecked(),
-      );
-      expect(new URL(window.location.href).searchParams.get("other")).toBe(
-        "legacy",
-      );
-      expect(new URL(window.location.href).searchParams.get("units")).toBe(
-        "imperial",
-      );
+      await waitFor(() => {
+        if (
+          !screen.getByRole("radio", { name: /imperial/i }).matches(":checked")
+        ) {
+          throw new Error("Expected saved units after the second back action");
+        }
+      });
+      const finalUrl = new URL(window.location.href);
+      const finalUnits = screen
+        .getByRole("radio", { name: /imperial/i })
+        .matches(":checked");
+
+      //assert
+      expect(initialUnits).toBe(true);
+      expect(unitsAfterBack).toBe(true);
+      expect(finalUnits).toBe(true);
+      expect(finalUrl.searchParams.get("other")).toBe("legacy");
+      expect(finalUrl.searchParams.get("units")).toBe("imperial");
     });
   });
 
   describe("error paths", () => {
     it("reports invalid view settings while keeping valid settings usable", () => {
+      //arrange
       window.history.replaceState(null, "", "/?tab=bad&units=metric");
+      //act
       render(<App />, { wrapper: createQueryWrapper() });
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        "The weather view in this link is invalid.",
-      );
-      expect(screen.getByRole("radio", { name: /metric/i })).toBeChecked();
+      const alertText = screen.queryByRole("alert")?.textContent;
+      const metricSelected = screen
+        .getByRole("radio", { name: /metric/i })
+        .matches(":checked");
       fireEvent.click(screen.getByRole("radio", { name: /imperial/i }));
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-      expect(new URL(window.location.href).searchParams.get("tab")).toBe(
-        "today",
-      );
+      const alertCleared = screen.queryByRole("alert") === null;
+      const tab = new URL(window.location.href).searchParams.get("tab");
+
+      //assert
+      expect(alertText).toContain("The weather view in this link is invalid.");
+      expect(metricSelected).toBe(true);
+      expect(alertCleared).toBe(true);
+      expect(tab).toBe("today");
     });
 
     it("reports failure to add the initial settings to the address bar", () => {
+      //arrange
       const logError = vi.spyOn(console, "error").mockImplementation(() => {});
       const replaceState = vi
         .spyOn(window.history, "replaceState")
         .mockImplementation(() => {
           throw new Error("History unavailable");
         });
+      //act
       render(<App />, { wrapper: createQueryWrapper() });
+      //assert
       expect(screen.getByRole("alert")).toHaveTextContent(
         "The weather view could not be saved in the address bar.",
       );
@@ -276,7 +378,9 @@ describe("App", () => {
     });
 
     it("keeps unit selection usable if updating its URL fails", () => {
+      //arrange
       const logError = vi.spyOn(console, "error").mockImplementation(() => {});
+      //act
       render(<App />, { wrapper: createQueryWrapper() });
       const pushState = vi
         .spyOn(window.history, "pushState")
@@ -284,6 +388,7 @@ describe("App", () => {
           throw new Error("History unavailable");
         });
       fireEvent.click(screen.getByRole("radio", { name: /metric/i }));
+      //assert
       expect(screen.getByRole("radio", { name: /metric/i })).toBeChecked();
       expect(screen.getByRole("alert")).toHaveTextContent(
         "The weather view could not be saved in the address bar.",
@@ -294,9 +399,11 @@ describe("App", () => {
     });
 
     it("reports invalid city links without requesting weather", () => {
+      //arrange
       window.history.replaceState(null, "", "/?city=Boston");
+      //act
       render(<App />, { wrapper: createQueryWrapper() });
-
+      //assert
       expect(screen.getByRole("alert")).toHaveTextContent(
         "The city in this link is invalid.",
       );
@@ -308,6 +415,7 @@ describe("App", () => {
       ).toBeNull();
     });
     it("keeps the selection usable if updating the address bar fails", async () => {
+      //arrange
       const logError = vi.spyOn(console, "error").mockImplementation(() => {});
       const pushState = vi
         .spyOn(window.history, "pushState")
@@ -339,12 +447,14 @@ describe("App", () => {
           }),
         ),
       );
+      //act
       render(<App />, { wrapper: createQueryWrapper() });
       fireEvent.change(screen.getByRole("combobox"), {
         target: { value: "Boston" },
       });
       fireEvent.click(await screen.findByRole("option", { name: "Boston" }));
 
+      //assert
       expect(screen.getByRole("alert")).toHaveTextContent(
         "The city could not be saved in the address bar.",
       );

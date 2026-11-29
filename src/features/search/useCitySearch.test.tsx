@@ -33,17 +33,17 @@ async function advanceTimersBy(milliseconds: number) {
 describe("useCitySearch", () => {
   describe("happy paths", () => {
     it("waits 300 ms before requesting results", async () => {
+      //arrange
       vi.useFakeTimers();
       let requestCount = 0;
+      let requestedName: string | null = null;
 
       server.use(
         http.get(
           "https://geocoding-api.open-meteo.com/v1/search",
           ({ request }) => {
             requestCount += 1;
-            expect(new URL(request.url).searchParams.get("name")).toBe(
-              "Boston",
-            );
+            requestedName = new URL(request.url).searchParams.get("name");
 
             return HttpResponse.json({
               results: [
@@ -59,19 +59,26 @@ describe("useCitySearch", () => {
         ),
       );
 
+      //act
       const { result } = renderHook(() => useCitySearch("Boston"), {
         wrapper: createWrapper(),
       });
 
       await advanceTimersBy(299);
-      expect(requestCount).toBe(0);
-      expect(result.current.isDebouncing).toBe(true);
-
+      const requestCountBeforeDebounce = requestCount;
+      const isDebouncingBeforeDelay = result.current.isDebouncing;
       await advanceTimersBy(1);
+      const isDebouncingAfterDelay = result.current.isDebouncing;
+
+      //assert
+      expect(requestCountBeforeDebounce).toBe(0);
+      expect(isDebouncingBeforeDelay).toBe(true);
       expect(requestCount).toBe(1);
-      expect(result.current.isDebouncing).toBe(false);
+      expect(requestedName).toBe("Boston");
+      expect(isDebouncingAfterDelay).toBe(false);
     });
     it("returns matching cities after the search completes", async () => {
+      //arrange
       server.use(
         http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
           HttpResponse.json({
@@ -87,23 +94,27 @@ describe("useCitySearch", () => {
         ),
       );
 
+      //act
       const { result } = renderHook(() => useCitySearch("Boston"), {
         wrapper: createWrapper(),
       });
 
       await waitFor(() => expect(result.current.results).toHaveLength(1));
+      //assert
       expect(result.current.results[0]?.name).toBe("Boston");
     });
   });
 
   describe("edge cases", () => {
     it("returns an empty result list when the API omits results", async () => {
+      //arrange
       server.use(
         http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
           HttpResponse.json({}),
         ),
       );
 
+      //act
       const { result } = renderHook(() => useCitySearch("Nowhere"), {
         wrapper: createWrapper(),
       });
@@ -111,9 +122,11 @@ describe("useCitySearch", () => {
       await waitFor(() => expect(result.current.isDebouncing).toBe(false));
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
+      //assert
       expect(result.current.results).toEqual([]);
     });
     it("does not request results for a term shorter than two characters", async () => {
+      //arrange
       let requestCount = 0;
 
       server.use(
@@ -123,15 +136,18 @@ describe("useCitySearch", () => {
         }),
       );
 
+      //act
       const { result } = renderHook(() => useCitySearch("B"), {
         wrapper: createWrapper(),
       });
 
       await waitFor(() => expect(result.current.isDebouncing).toBe(false));
 
+      //assert
       expect(requestCount).toBe(0);
     });
     it("cancels the request when the debounced term becomes too short", async () => {
+      //arrange
       let requestSignal: AbortSignal | undefined;
 
       server.use(
@@ -145,6 +161,7 @@ describe("useCitySearch", () => {
         ),
       );
 
+      //act
       const { result, rerender } = renderHook(
         ({ term }: { term: string }) => useCitySearch(term),
         {
@@ -157,13 +174,16 @@ describe("useCitySearch", () => {
 
       rerender({ term: "B" });
       await waitFor(() => expect(result.current.isDebouncing).toBe(false));
+      const requestAborted = requestSignal?.aborted;
 
-      expect(requestSignal?.aborted).toBe(true);
+      //assert
+      expect(requestAborted).toBe(true);
     });
   });
 
   describe("error paths", () => {
     it("does not retry a client error", async () => {
+      //arrange
       let requestCount = 0;
 
       server.use(
@@ -176,15 +196,18 @@ describe("useCitySearch", () => {
         }),
       );
 
+      //act
       const { result } = renderHook(() => useCitySearch("Boston"), {
         wrapper: createWrapper(),
       });
 
       await waitFor(() => expect(result.current.isError).toBe(true));
 
+      //assert
       expect(requestCount).toBe(1);
     });
     it("retries a server error twice", async () => {
+      //arrange
       let requestCount = 0;
 
       server.use(
@@ -197,6 +220,7 @@ describe("useCitySearch", () => {
         }),
       );
 
+      //act
       const { result } = renderHook(() => useCitySearch("Boston"), {
         wrapper: createWrapper(),
       });
@@ -205,6 +229,7 @@ describe("useCitySearch", () => {
         timeout: 5000,
       });
 
+      //assert
       expect(requestCount).toBe(3);
     });
   });

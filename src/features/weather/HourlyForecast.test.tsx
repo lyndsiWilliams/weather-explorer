@@ -60,9 +60,11 @@ function cityTime(instant: string) {
 describe("HourlyForecast", () => {
   describe("forecast display", () => {
     it("shows only the next 24 hours with city-local times and missing values", () => {
+      // arrange & act
       render(
         <HourlyForecast forecast={forecast} units={unitSystems.imperial} />,
       );
+      //assert
       const strip = screen.getByRole("region", { name: "Hourly forecast" });
       expect(strip).toHaveAttribute("tabindex", "0");
       const rows = within(strip).getAllByRole("listitem");
@@ -87,12 +89,14 @@ describe("HourlyForecast", () => {
     });
 
     it("shows the chosen metric units and reports an invalid timezone", () => {
+      // arrange & act
       render(
         <HourlyForecast
           forecast={{ ...forecast, timezone: "invalid" }}
           units={unitSystems.metric}
         />,
       );
+      //assert
       expect(screen.getAllByText("Time unavailable")).toHaveLength(24);
       expect(screen.getAllByText("70 °C")).toHaveLength(23);
       expect(screen.getAllByText("5 km/h")).toHaveLength(24);
@@ -100,12 +104,14 @@ describe("HourlyForecast", () => {
   });
 
   it("explains when no upcoming hours are available", () => {
+    // arrange & act
     render(
       <HourlyForecast
         forecast={{ ...forecast, hourly: { ...forecast.hourly, time: [] } }}
         units={unitSystems.imperial}
       />,
     );
+    //assert
     expect(screen.getByText("No hourly forecast available.")).toBeVisible();
   });
 });

@@ -28,18 +28,20 @@ const cities: GeocodingResult[] = [
 describe("CitySearch", () => {
   describe("search and navigation", () => {
     it("renders a labeled combobox", () => {
+      //arrange
       render(<CitySearch onSelect={vi.fn()} />, {
         wrapper: createQueryWrapper(),
       });
 
-      expect(
-        screen.getByRole("combobox", { name: "Search city" }),
-      ).toHaveAttribute("aria-autocomplete", "list");
-      expect(
-        screen.getByRole("combobox", { name: "Search city" }),
-      ).toHaveAttribute("aria-expanded", "false");
+      //act
+      const input = screen.getByRole("combobox", { name: "Search city" });
+
+      //assert
+      expect(input).toHaveAttribute("aria-autocomplete", "list");
+      expect(input).toHaveAttribute("aria-expanded", "false");
     });
     it("supports arrow-key navigation and selecting a result with Enter", async () => {
+      //arrange
       const onSelect = vi.fn();
       server.use(
         http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
@@ -47,43 +49,55 @@ describe("CitySearch", () => {
         ),
       );
 
+      //act
       render(<CitySearch onSelect={onSelect} />, {
         wrapper: createQueryWrapper(),
       });
 
       const input = screen.getByRole("combobox", { name: "Search city" });
+      if (!(input instanceof HTMLInputElement)) {
+        throw new Error("City search control should be an input");
+      }
       input.focus();
       fireEvent.change(input, { target: { value: "Springfield" } });
 
       const options = await screen.findAllByRole("option");
+      const activeIndexes: number[] = [];
+      const activeIndex = () =>
+        options.findIndex(
+          (option) => option.getAttribute("aria-selected") === "true",
+        );
+
+      fireEvent.keyDown(input, { key: "Enter" });
+      const enterWithoutSelection = onSelect.mock.calls.length === 0;
+
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      activeIndexes.push(activeIndex());
+      const activeDescendant = input.getAttribute("aria-activedescendant");
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      activeIndexes.push(activeIndex());
+      fireEvent.keyDown(input, { key: "ArrowUp" });
+      activeIndexes.push(activeIndex());
+      fireEvent.keyDown(input, { key: "ArrowUp" });
+      activeIndexes.push(activeIndex());
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      fireEvent.keyDown(input, { key: "Enter" });
+      activeIndexes.push(activeIndex());
+      const selectedCity = onSelect.mock.calls[0]?.[0];
+      const inputValue = input.value;
+      const listboxClosed = screen.queryByRole("listbox") === null;
+
+      //assert
       expect(options).toHaveLength(2);
-
-      fireEvent.keyDown(input, { key: "Enter" });
-      expect(onSelect).not.toHaveBeenCalled();
-
-      fireEvent.keyDown(input, { key: "ArrowDown" });
-      expect(options[0]).toHaveAttribute("aria-selected", "true");
-      expect(input).toHaveAttribute("aria-activedescendant", options[0]?.id);
-
-      fireEvent.keyDown(input, { key: "ArrowDown" });
-      expect(options[1]).toHaveAttribute("aria-selected", "true");
-
-      fireEvent.keyDown(input, { key: "ArrowUp" });
-      expect(options[0]).toHaveAttribute("aria-selected", "true");
-
-      fireEvent.keyDown(input, { key: "ArrowUp" });
-      expect(options[1]).toHaveAttribute("aria-selected", "true");
-
-      fireEvent.keyDown(input, { key: "ArrowDown" });
-      expect(options[0]).toHaveAttribute("aria-selected", "true");
-
-      fireEvent.keyDown(input, { key: "Enter" });
-
-      expect(onSelect).toHaveBeenCalledWith(cities[0]);
-      expect(input).toHaveValue("Springfield, Illinois, United States");
-      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+      expect(enterWithoutSelection).toBe(true);
+      expect(activeIndexes).toEqual([0, 1, 0, 1, 0]);
+      expect(activeDescendant).toBe(options[0]?.id);
+      expect(selectedCity).toEqual(cities[0]);
+      expect(inputValue).toBe("Springfield, Illinois, United States");
+      expect(listboxClosed).toBe(true);
     });
     it("selects a result with a pointer click", async () => {
+      //arrange
       const onSelect = vi.fn();
       server.use(
         http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
@@ -91,6 +105,7 @@ describe("CitySearch", () => {
         ),
       );
 
+      //act
       render(<CitySearch onSelect={onSelect} />, {
         wrapper: createQueryWrapper(),
       });
@@ -105,9 +120,11 @@ describe("CitySearch", () => {
       fireEvent.mouseDown(option);
       fireEvent.click(option);
 
+      //assert
       expect(onSelect).toHaveBeenCalledWith(cities[0]);
     });
     it("keeps the active option visible when navigating a scrollable list", async () => {
+      //arrange
       const results = [
         ...cities,
         ...cities.map((city) => ({ ...city, id: city.id + 2 })),
@@ -118,6 +135,7 @@ describe("CitySearch", () => {
         ),
       );
 
+      //act
       render(<CitySearch onSelect={vi.fn()} />, {
         wrapper: createQueryWrapper(),
       });
@@ -139,30 +157,56 @@ describe("CitySearch", () => {
       });
 
       fireEvent.keyDown(input, { key: "ArrowDown" });
-      expect(listbox.scrollTop).toBe(0);
+      const scrollPositions = [listbox.scrollTop];
+      const activeIndexes = [
+        options.findIndex(
+          (option) => option.getAttribute("aria-selected") === "true",
+        ),
+      ];
       fireEvent.keyDown(input, { key: "ArrowDown" });
       fireEvent.keyDown(input, { key: "ArrowDown" });
-      expect(options[2]).toHaveAttribute("aria-selected", "true");
-      expect(listbox.scrollTop).toBe(40);
+      scrollPositions.push(listbox.scrollTop);
+      activeIndexes.push(
+        options.findIndex(
+          (option) => option.getAttribute("aria-selected") === "true",
+        ),
+      );
+      fireEvent.keyDown(input, { key: "ArrowUp" });
+      fireEvent.keyDown(input, { key: "ArrowUp" });
+      scrollPositions.push(listbox.scrollTop);
+      activeIndexes.push(
+        options.findIndex(
+          (option) => option.getAttribute("aria-selected") === "true",
+        ),
+      );
+      fireEvent.keyDown(input, { key: "ArrowUp" });
+      scrollPositions.push(listbox.scrollTop);
+      activeIndexes.push(
+        options.findIndex(
+          (option) => option.getAttribute("aria-selected") === "true",
+        ),
+      );
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      scrollPositions.push(listbox.scrollTop);
+      activeIndexes.push(
+        options.findIndex(
+          (option) => option.getAttribute("aria-selected") === "true",
+        ),
+      );
 
-      fireEvent.keyDown(input, { key: "ArrowUp" });
-      fireEvent.keyDown(input, { key: "ArrowUp" });
-      expect(listbox.scrollTop).toBe(0);
-
-      fireEvent.keyDown(input, { key: "ArrowUp" });
-      expect(options[3]).toHaveAttribute("aria-selected", "true");
-      expect(listbox.scrollTop).toBe(80);
-      fireEvent.keyDown(input, { key: "ArrowDown" });
-      expect(options[0]).toHaveAttribute("aria-selected", "true");
-      expect(listbox.scrollTop).toBe(0);
+      //assert
+      expect(scrollPositions).toEqual([0, 40, 0, 80, 0]);
+      expect(activeIndexes).toEqual([0, 2, 0, 3, 0]);
     });
     it("shows a no-results status and closes it with Escape", async () => {
+      //arrange
       server.use(
         http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
           HttpResponse.json({}),
         ),
       );
 
+      //act
       render(<CitySearch onSelect={vi.fn()} />, {
         wrapper: createQueryWrapper(),
       });
@@ -171,22 +215,31 @@ describe("CitySearch", () => {
       input.focus();
       fireEvent.change(input, { target: { value: "Nowhere" } });
 
-      expect(await screen.findByText("No cities found.")).toBeInTheDocument();
-
+      await screen.findByText("No cities found.");
+      const noResultsVisible = screen.queryByText("No cities found.") !== null;
       fireEvent.keyDown(input, { key: "Escape" });
-
       await waitFor(() => {
-        expect(input).toHaveAttribute("aria-expanded", "false");
+        if (input.getAttribute("aria-expanded") !== "false") {
+          throw new Error("Expected the popup to close");
+        }
       });
-      expect(screen.queryByText("No cities found.")).not.toBeInTheDocument();
+      const popupClosed = input.getAttribute("aria-expanded") === "false";
+      const noResultsRemoved = screen.queryByText("No cities found.") === null;
+
+      //assert
+      expect(noResultsVisible).toBe(true);
+      expect(popupClosed).toBe(true);
+      expect(noResultsRemoved).toBe(true);
     });
     it("closes the popup when focus leaves the combobox", async () => {
+      //arrange
       server.use(
         http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
           HttpResponse.json({}),
         ),
       );
 
+      //act
       render(<CitySearch onSelect={vi.fn()} />, {
         wrapper: createQueryWrapper(),
       });
@@ -194,18 +247,26 @@ describe("CitySearch", () => {
       const input = screen.getByRole("combobox", { name: "Search city" });
       input.focus();
       fireEvent.change(input, { target: { value: "Nowhere" } });
-      expect(await screen.findByText("No cities found.")).toBeInTheDocument();
-
+      await screen.findByText("No cities found.");
+      const noResultsVisible = screen.queryByText("No cities found.") !== null;
       fireEvent.blur(input);
-
       await waitFor(() => {
-        expect(input).toHaveAttribute("aria-expanded", "false");
+        if (input.getAttribute("aria-expanded") !== "false") {
+          throw new Error("Expected the popup to close");
+        }
       });
-      expect(screen.queryByText("No cities found.")).not.toBeInTheDocument();
+      const popupClosed = input.getAttribute("aria-expanded") === "false";
+      const noResultsRemoved = screen.queryByText("No cities found.") === null;
+
+      //assert
+      expect(noResultsVisible).toBe(true);
+      expect(popupClosed).toBe(true);
+      expect(noResultsRemoved).toBe(true);
     });
   });
 
   it("shows an error and retries when requested", async () => {
+    //arrange
     let requestCount = 0;
     server.use(
       http.get("https://geocoding-api.open-meteo.com/v1/search", () => {
@@ -217,6 +278,7 @@ describe("CitySearch", () => {
       }),
     );
 
+    //act
     render(<CitySearch onSelect={vi.fn()} />, {
       wrapper: createQueryWrapper(),
     });
@@ -226,16 +288,21 @@ describe("CitySearch", () => {
       target: { value: "Boston" },
     });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "City search failed.",
-    );
+    const alertText = await screen
+      .findByRole("alert")
+      .then((alert) => alert.textContent?.trim());
     const retryButton = screen.getByRole("button", { name: "Retry" });
     input.focus();
     retryButton.focus();
-    expect(retryButton).toBeInTheDocument();
-    expect(retryButton).toHaveFocus();
+    const retryButtonFocused = retryButton === document.activeElement;
     fireEvent.click(retryButton);
+    await waitFor(() => {
+      if (requestCount !== 2) throw new Error("Expected one retry");
+    });
 
-    await waitFor(() => expect(requestCount).toBe(2));
+    //assert
+    expect(alertText).toBe("City search failed.");
+    expect(retryButtonFocused).toBe(true);
+    expect(requestCount).toBe(2);
   });
 });

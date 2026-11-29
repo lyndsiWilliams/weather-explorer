@@ -7,41 +7,83 @@ import {
 
 describe("convertTemperature", () => {
   it("converts in both directions, including negative temperatures", () => {
-    expect(convertTemperature(0, "celsius", "fahrenheit")).toBe(32);
-    expect(convertTemperature(212, "fahrenheit", "celsius")).toBe(100);
-    expect(convertTemperature(-40, "celsius", "fahrenheit")).toBe(-40);
-    expect(convertTemperature(1, "fahrenheit", "celsius")).toBeCloseTo(
-      -17.2222,
-      4,
+    // arrange & act
+    const celsiusToFahrenheit = convertTemperature(0, "celsius", "fahrenheit");
+    const fahrenheitToCelsius = convertTemperature(
+      212,
+      "fahrenheit",
+      "celsius",
     );
+    const negativeTemperature = convertTemperature(
+      -40,
+      "celsius",
+      "fahrenheit",
+    );
+    const fractionalTemperature = convertTemperature(
+      1,
+      "fahrenheit",
+      "celsius",
+    );
+    //assert
+    expect(celsiusToFahrenheit).toBe(32);
+    expect(fahrenheitToCelsius).toBe(100);
+    expect(negativeTemperature).toBe(-40);
+    expect(fractionalTemperature).toBeCloseTo(-17.2222, 4);
   });
   it("preserves values in the same unit and missing values", () => {
-    expect(convertTemperature(0, "fahrenheit", "fahrenheit")).toBe(0);
-    expect(convertTemperature(null, "celsius", "fahrenheit")).toBeNull();
-    expect(convertTemperature(null, "celsius", "celsius")).toBeNull();
+    // arrange & act
+    const sameUnit = convertTemperature(0, "fahrenheit", "fahrenheit");
+    const convertedMissingValue = convertTemperature(
+      null,
+      "celsius",
+      "fahrenheit",
+    );
+    const sameUnitMissingValue = convertTemperature(null, "celsius", "celsius");
+    //assert
+    expect(sameUnit).toBe(0);
+    expect(convertedMissingValue).toBeNull();
+    expect(sameUnitMissingValue).toBeNull();
   });
 });
 
 describe("convertWindSpeed", () => {
   it("converts between miles and kilometres per hour", () => {
-    expect(convertWindSpeed(10, "mph", "kmh")).toBeCloseTo(16.09344);
-    expect(convertWindSpeed(16.09344, "kmh", "mph")).toBeCloseTo(10);
+    // arrange & act
+    const milesPerHour = convertWindSpeed(10, "mph", "kmh");
+    const kilometresPerHour = convertWindSpeed(16.09344, "kmh", "mph");
+    //assert
+    expect(milesPerHour).toBeCloseTo(16.09344);
+    expect(kilometresPerHour).toBeCloseTo(10);
   });
   it("preserves values in the same unit and missing values", () => {
-    expect(convertWindSpeed(0, "kmh", "kmh")).toBe(0);
-    expect(convertWindSpeed(null, "mph", "kmh")).toBeNull();
-    expect(convertWindSpeed(null, "mph", "mph")).toBeNull();
+    // arrange & act
+    const sameUnit = convertWindSpeed(0, "kmh", "kmh");
+    const convertedMissingValue = convertWindSpeed(null, "mph", "kmh");
+    const sameUnitMissingValue = convertWindSpeed(null, "mph", "mph");
+    //assert
+    expect(sameUnit).toBe(0);
+    expect(convertedMissingValue).toBeNull();
+    expect(sameUnitMissingValue).toBeNull();
   });
 });
 
 describe("convertPrecipitation", () => {
   it("converts between inches and millimetres", () => {
-    expect(convertPrecipitation(2, "inch", "mm")).toBeCloseTo(50.8);
-    expect(convertPrecipitation(50.8, "mm", "inch")).toBeCloseTo(2);
+    // arrange & act
+    const inches = convertPrecipitation(2, "inch", "mm");
+    const millimetres = convertPrecipitation(50.8, "mm", "inch");
+    //assert
+    expect(inches).toBeCloseTo(50.8);
+    expect(millimetres).toBeCloseTo(2);
   });
   it("preserves values in the same unit and missing values", () => {
-    expect(convertPrecipitation(0, "mm", "mm")).toBe(0);
-    expect(convertPrecipitation(null, "inch", "mm")).toBeNull();
-    expect(convertPrecipitation(null, "inch", "inch")).toBeNull();
+    // arrange & act
+    const sameUnit = convertPrecipitation(0, "mm", "mm");
+    const convertedMissingValue = convertPrecipitation(null, "inch", "mm");
+    const sameUnitMissingValue = convertPrecipitation(null, "inch", "inch");
+    //assert
+    expect(sameUnit).toBe(0);
+    expect(convertedMissingValue).toBeNull();
+    expect(sameUnitMissingValue).toBeNull();
   });
 });

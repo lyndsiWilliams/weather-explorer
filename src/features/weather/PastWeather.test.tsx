@@ -41,10 +41,14 @@ const forecast: ForecastResponse = {
 describe("PastWeather", () => {
   describe("past weather display", () => {
     it("shows previous days newest first, with missing values and units", () => {
+      //arrange
       render(<PastWeather forecast={forecast} units={unitSystems.imperial} />);
 
-      expect(screen.getByText(/historical forecast data/i)).toBeVisible();
+      //act
       fireEvent.click(screen.getByText("Show past daily weather"));
+
+      //assert
+      expect(screen.getByText(/historical forecast data/i)).toBeVisible();
       const rows = screen.getAllByRole("row");
       expect(rows).toHaveLength(3);
       expect(rows[1]).toHaveTextContent("2024-07-11");
@@ -68,6 +72,7 @@ describe("PastWeather", () => {
     });
 
     it("limits the history to the most recent 30 days", () => {
+      //arrange
       // Include more than 30 past dates to check the boundary, not just the label.
       const dates = Array.from({ length: 46 }, (_, index) =>
         new Date(Date.UTC(2024, 0, 1 + index)).toISOString().slice(0, 10),
@@ -88,7 +93,9 @@ describe("PastWeather", () => {
       };
       render(<PastWeather forecast={manyDays} units={unitSystems.metric} />);
 
+      //act
       fireEvent.click(screen.getByText("Show past daily weather"));
+      //assert
       expect(screen.getAllByRole("row")).toHaveLength(31);
       expect(screen.getByText("2024-02-14")).toBeVisible();
       expect(screen.getByText("2024-01-16")).toBeVisible();
@@ -99,6 +106,7 @@ describe("PastWeather", () => {
   });
 
   it("explains when no past data is available", () => {
+    // arrange & act
     render(
       <PastWeather
         forecast={{
@@ -109,6 +117,7 @@ describe("PastWeather", () => {
       />,
     );
 
+    //assert
     expect(screen.getByText("No past weather data available.")).toBeVisible();
     expect(
       screen.queryByText("Show past daily weather"),

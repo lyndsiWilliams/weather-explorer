@@ -4,6 +4,7 @@ import { toDailyRows, toHourlyRows } from "./transform";
 
 describe("toHourlyRows", () => {
   it("maps parallel arrays into rows and preserves nulls and local time strings", () => {
+    //arrange
     const hourly: HourlyForecast = {
       time: ["2024-07-12T08:00", "2024-07-12T09:00"],
       temperature_2m: [72, null],
@@ -14,7 +15,10 @@ describe("toHourlyRows", () => {
       wind_speed_10m: [3.2, null],
     };
 
-    expect(toHourlyRows(hourly)).toEqual([
+    //act
+    const rows = toHourlyRows(hourly);
+    //assert
+    expect(rows).toEqual([
       {
         time: "2024-07-12T08:00",
         temperature: 72,
@@ -36,6 +40,7 @@ describe("toHourlyRows", () => {
     ]);
   });
   it("returns no rows when the time array is empty", () => {
+    //arrange
     const hourly: HourlyForecast = {
       time: [],
       temperature_2m: [],
@@ -46,12 +51,16 @@ describe("toHourlyRows", () => {
       wind_speed_10m: [],
     };
 
-    expect(toHourlyRows(hourly)).toEqual([]);
+    //act
+    const rows = toHourlyRows(hourly);
+    //assert
+    expect(rows).toEqual([]);
   });
 });
 
 describe("toDailyRows", () => {
   it("maps parallel arrays into daily rows and preserves nulls", () => {
+    //arrange
     const daily: DailyForecast = {
       time: ["2024-07-12", "2024-07-13"],
       weather_code: [0, null],
@@ -63,7 +72,10 @@ describe("toDailyRows", () => {
       sunset: ["2024-07-12T20:20", "2024-07-13T20:19"],
     };
 
-    expect(toDailyRows(daily)).toEqual([
+    //act
+    const rows = toDailyRows(daily);
+    //assert
+    expect(rows).toEqual([
       {
         time: "2024-07-12",
         weatherCode: 0,
@@ -87,6 +99,7 @@ describe("toDailyRows", () => {
     ]);
   });
   it("returns no rows when the time array is empty", () => {
+    //arrange
     const daily: DailyForecast = {
       time: [],
       weather_code: [],
@@ -98,6 +111,9 @@ describe("toDailyRows", () => {
       sunset: [],
     };
 
-    expect(toDailyRows(daily)).toEqual([]);
+    //act
+    const rows = toDailyRows(daily);
+    //assert
+    expect(rows).toEqual([]);
   });
 });

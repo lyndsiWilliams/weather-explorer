@@ -3,9 +3,13 @@ import { readWeatherView, urlWithWeatherView } from "./weatherView";
 
 describe("weather view URL", () => {
   it("round-trips the view while preserving unrelated parameters and the hash", () => {
+    //arrange
     const original = new URL("https://example.com/?city=Boston#weather");
+    //act
     const url = urlWithWeatherView(original, "details", "metric");
-    expect(readWeatherView(url, "imperial")).toEqual({
+    const result = readWeatherView(url, "imperial");
+    //assert
+    expect(result).toEqual({
       tab: "details",
       units: "metric",
       error: null,
@@ -16,7 +20,12 @@ describe("weather view URL", () => {
   });
 
   it("uses the saved units and Today when settings are absent", () => {
-    expect(readWeatherView(new URL("https://example.com/"), "metric")).toEqual({
+    //arrange
+    const url = new URL("https://example.com/");
+    //act
+    const result = readWeatherView(url, "metric");
+    //assert
+    expect(result).toEqual({
       tab: "today",
       units: "metric",
       error: null,
@@ -30,9 +39,12 @@ describe("weather view URL", () => {
     "?units=metric&units=imperial",
     "?tab=&units=",
   ])("warns about invalid or duplicate settings: %s", (search) => {
-    expect(
-      readWeatherView(new URL(search, "https://example.com/"), "imperial"),
-    ).toEqual({
+    //arrange
+    const url = new URL(search, "https://example.com/");
+    //act
+    const result = readWeatherView(url, "imperial");
+    //assert
+    expect(result).toEqual({
       tab: "today",
       units: "imperial",
       error:
@@ -41,12 +53,12 @@ describe("weather view URL", () => {
   });
 
   it("retains a valid setting when the other is invalid", () => {
-    expect(
-      readWeatherView(
-        new URL("https://example.com/?tab=forecast&units=bad"),
-        "metric",
-      ),
-    ).toEqual({
+    //arrange
+    const url = new URL("https://example.com/?tab=forecast&units=bad");
+    //act
+    const result = readWeatherView(url, "metric");
+    //assert
+    expect(result).toEqual({
       tab: "forecast",
       units: "metric",
       error:

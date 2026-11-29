@@ -50,10 +50,12 @@ const forecast: ForecastResponse = {
 describe("DailyForecast", () => {
   describe("forecast display", () => {
     it("shows future daily data without including past days", () => {
+      // arrange & act
       render(
         <DailyForecast forecast={forecast} temperatureUnit="fahrenheit" />,
       );
 
+      //assert
       expect(screen.queryByText("2024-07-11")).not.toBeInTheDocument();
       const today = screen.getByRole("row", { name: /2024-07-12/ });
       expect(within(today).getByRole("button", { name: "Rain" })).toBeVisible();
@@ -88,13 +90,16 @@ describe("DailyForecast", () => {
       expect(within(tomorrow).getAllByText("Unavailable")).toHaveLength(2);
     });
     it("uses the chosen temperature unit", () => {
+      // arrange & act
       render(<DailyForecast forecast={forecast} temperatureUnit="celsius" />);
 
+      //assert
       expect(screen.getByText("75 °C")).toBeInTheDocument();
     });
   });
 
   it("explains when there are no forecast days", () => {
+    // arrange & act
     render(
       <DailyForecast
         forecast={{
@@ -105,11 +110,13 @@ describe("DailyForecast", () => {
       />,
     );
 
+    //assert
     expect(screen.getByText("No daily forecast available.")).toBeVisible();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
   it("marks sun times unavailable when the timezone or time is invalid", () => {
+    // arrange & act
     render(
       <DailyForecast
         forecast={{
@@ -125,6 +132,7 @@ describe("DailyForecast", () => {
       />,
     );
 
+    //assert
     const today = screen.getByRole("row", { name: /2024-07-12/ });
     expect(within(today).getAllByText("Unavailable")).toHaveLength(2);
   });

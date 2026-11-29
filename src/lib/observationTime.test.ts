@@ -24,28 +24,49 @@ function expectedClockTime(instant: string, timeZone: string): string {
 
 describe("formatCityClockTime", () => {
   it("formats city-local clock times with DST-aware timezone names", () => {
-    expect(
-      formatCityClockTime("2024-07-12T05:30", -14400, "America/New_York"),
-    ).toBe(expectedClockTime("2024-07-12T09:30:00Z", "America/New_York"));
-    expect(
-      formatCityClockTime("2024-12-12T05:30", -14400, "America/New_York"),
-    ).toBe(expectedClockTime("2024-12-12T09:30:00Z", "America/New_York"));
+    //arrange
+    const observations = [
+      ["2024-07-12T05:30", "2024-07-12T09:30:00Z"],
+      ["2024-12-12T05:30", "2024-12-12T09:30:00Z"],
+    ] as const;
+    //act
+    const times = observations.map(([time]) =>
+      formatCityClockTime(time, -14400, "America/New_York"),
+    );
+    //assert
+    expect(times).toEqual(
+      observations.map(([, instant]) =>
+        expectedClockTime(instant, "America/New_York"),
+      ),
+    );
   });
   describe("error paths", () => {
     it("reports invalid timestamps, offsets, and timezones", () => {
-      expect(formatCityClockTime("invalid", 0, "UTC")).toBeNull();
-      expect(formatCityClockTime("2024-07-12T05:30", NaN, "UTC")).toBeNull();
-      expect(formatCityClockTime("2024-07-12T05:30", 0, "")).toBeNull();
-      expect(formatCityClockTime("2024-07-12T05:30", 0, "invalid")).toBeNull();
+      //arrange
+      const inputs = [
+        ["invalid", 0, "UTC"],
+        ["2024-07-12T05:30", NaN, "UTC"],
+        ["2024-07-12T05:30", 0, ""],
+        ["2024-07-12T05:30", 0, "invalid"],
+      ] as const;
+      //act
+      const results = inputs.map(([time, offset, timezone]) =>
+        formatCityClockTime(time, offset, timezone),
+      );
+      //assert
+      expect(results).toEqual([null, null, null, null]);
     });
     it("does not hide unexpected formatting errors", () => {
+      //arrange
       const format = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(() => {
         throw new Error("Unexpected formatting failure");
       });
-
+      //act
       expect(() => formatCityClockTime("2024-07-12T05:30", 0, "UTC")).toThrow(
         "Unexpected formatting failure",
       );
+      //assert
+      expect(format).toHaveBeenCalledOnce();
       format.mockRestore();
     });
   });
@@ -53,20 +74,23 @@ describe("formatCityClockTime", () => {
 
 describe("formatObservationTimes", () => {
   it("shows one observation in the city and user's timezones", () => {
+    //arrange
     const instant = "2024-07-12T12:00:00Z";
-    expect(
-      formatObservationTimes(
-        "2024-07-12T08:00",
-        -14400,
-        "America/New_York",
-        "Asia/Tokyo",
-      ),
-    ).toEqual({
+    //act
+    const result = formatObservationTimes(
+      "2024-07-12T08:00",
+      -14400,
+      "America/New_York",
+      "Asia/Tokyo",
+    );
+    //assert
+    expect(result).toEqual({
       cityTime: expectedTime(instant, "America/New_York"),
       userTime: expectedTime(instant, "Asia/Tokyo"),
     });
   });
   it("distinguishes the repeated hour when daylight saving time ends", () => {
+    // arrange & act
     const first = formatObservationTimes(
       "2024-11-03T01:30",
       -14400,
@@ -79,7 +103,7 @@ describe("formatObservationTimes", () => {
       "America/New_York",
       "America/Los_Angeles",
     );
-
+    //assert
     expect(first?.userTime).toBe(
       expectedTime("2024-11-03T05:30:00Z", "America/Los_Angeles"),
     );
@@ -90,28 +114,32 @@ describe("formatObservationTimes", () => {
   });
   describe("error paths", () => {
     it("reports invalid timestamps, offsets, and timezones", () => {
-      expect(formatObservationTimes("invalid", 0, "UTC", "UTC")).toBeNull();
-      expect(
-        formatObservationTimes("2024-07-12T08:00", NaN, "UTC", "UTC"),
-      ).toBeNull();
-      expect(
-        formatObservationTimes("2024-07-12T08:00", 0, "invalid", "UTC"),
-      ).toBeNull();
-      expect(
-        formatObservationTimes("2024-07-12T08:00", 0, "", "UTC"),
-      ).toBeNull();
-      expect(
-        formatObservationTimes("2024-07-12T08:00", 0, "UTC", ""),
-      ).toBeNull();
+      //arrange
+      const inputs = [
+        ["invalid", 0, "UTC", "UTC"],
+        ["2024-07-12T08:00", NaN, "UTC", "UTC"],
+        ["2024-07-12T08:00", 0, "invalid", "UTC"],
+        ["2024-07-12T08:00", 0, "", "UTC"],
+        ["2024-07-12T08:00", 0, "UTC", ""],
+      ] as const;
+      //act
+      const results = inputs.map(([time, offset, cityZone, userZone]) =>
+        formatObservationTimes(time, offset, cityZone, userZone),
+      );
+      //assert
+      expect(results).toEqual([null, null, null, null, null]);
     });
     it("does not hide unexpected formatting errors", () => {
+      //arrange
       const format = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(() => {
         throw new Error("Unexpected formatting failure");
       });
-
+      //act
       expect(() =>
         formatObservationTimes("2024-07-12T08:00", 0, "UTC", "UTC"),
       ).toThrow("Unexpected formatting failure");
+      //assert
+      expect(format).toHaveBeenCalledOnce();
       format.mockRestore();
     });
   });

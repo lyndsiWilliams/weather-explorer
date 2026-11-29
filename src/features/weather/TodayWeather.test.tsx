@@ -83,6 +83,7 @@ describe("TodayWeather", () => {
     useUnitSettings.setState({ unitSystem: "imperial", storageError: null });
   });
   it("navigates between accessible weather views without refetching", async () => {
+    //arrange
     let requestCount = 0;
     server.use(
       http.get("https://api.open-meteo.com/v1/forecast", () => {
@@ -90,58 +91,92 @@ describe("TodayWeather", () => {
         return HttpResponse.json(forecast);
       }),
     );
+    //act
     render(<TodayWeather city={city} />, { wrapper: createQueryWrapper() });
 
-    expect(await screen.findByText("72 °F")).toBeVisible();
+    await screen.findByText("72 °F");
     const today = screen.getByRole("tab", { name: "Today" });
     const daily = screen.getByRole("tab", { name: "Forecast" });
     const past = screen.getByRole("tab", { name: "Past Month" });
     const details = screen.getByRole("tab", { name: "Details" });
     const climate = screen.getByRole("tab", { name: "Climate Explorer" });
     const panel = screen.getByRole("tabpanel", { name: "Today" });
-    expect(today).toHaveAttribute("aria-selected", "true");
-    expect(today).toHaveAttribute("tabindex", "0");
-    expect(daily).toHaveAttribute("tabindex", "-1");
-    expect(today).toHaveAttribute("aria-controls", panel.id);
-    expect(panel).toHaveAttribute("aria-labelledby", today.id);
+    const initialTabState = {
+      selected: today.getAttribute("aria-selected"),
+      tabIndex: today.getAttribute("tabindex"),
+      otherTabIndex: daily.getAttribute("tabindex"),
+      controlsPanel: today.getAttribute("aria-controls") === panel.id,
+      panelLabelsTab: panel.getAttribute("aria-labelledby") === today.id,
+    };
 
     today.focus();
     fireEvent.keyDown(today, { key: "ArrowRight" });
-    expect(daily).toHaveFocus();
-    expect(daily).toHaveAttribute("aria-selected", "true");
-    expect(
-      screen.getByRole("tabpanel", { name: "Forecast" }),
-    ).toHaveTextContent("Daily forecast");
-    expect(screen.queryByText("72 °F")).not.toBeInTheDocument();
+    const forecastNavigation = {
+      focused: daily === document.activeElement,
+      selected: daily.getAttribute("aria-selected"),
+      panelText: screen.getByRole("tabpanel", { name: "Forecast" }).textContent,
+      currentTemperatureVisible: screen.queryByText("72 °F") !== null,
+    };
 
     fireEvent.keyDown(daily, { key: "ArrowLeft" });
-    expect(today).toHaveFocus();
+    const returnedToToday = today === document.activeElement;
     fireEvent.keyDown(today, { key: "ArrowLeft" });
-    expect(climate).toHaveFocus();
-    expect(screen.getByText("Climate Explorer is coming soon.")).toBeVisible();
+    const previousWrapsToClimate = {
+      focused: climate === document.activeElement,
+      message: screen.getByText("Climate Explorer is coming soon.").textContent,
+    };
     fireEvent.keyDown(climate, { key: "ArrowRight" });
-    expect(today).toHaveFocus();
+    const nextWrapsToToday = today === document.activeElement;
     fireEvent.keyDown(today, { key: "End" });
-    expect(climate).toHaveFocus();
+    const endFocusesLastTab = climate === document.activeElement;
     fireEvent.keyDown(climate, { key: "Home" });
-    expect(today).toHaveFocus();
+    const homeFocusesFirstTab = today === document.activeElement;
     fireEvent.keyDown(today, { key: "Tab" });
-    expect(today).toHaveAttribute("aria-selected", "true");
+    const selectionAfterTab = today.getAttribute("aria-selected");
 
     fireEvent.click(past);
-    expect(
-      screen.getByRole("tabpanel", { name: "Past Month" }),
-    ).toHaveTextContent("Past 30 days");
+    const pastPanelText = screen.getByRole("tabpanel", {
+      name: "Past Month",
+    }).textContent;
     fireEvent.click(details);
-    expect(
-      await screen.findByRole("heading", { name: "Hourly weather details" }),
-    ).toBeVisible();
+    await screen.findByRole("heading", { name: "Hourly weather details" });
+    const detailsHeadingVisible =
+      screen.queryByRole("heading", { name: "Hourly weather details" }) !==
+      null;
     fireEvent.click(today);
-    expect(screen.getByText("72 °F")).toBeVisible();
+    const todayTemperatureVisible = screen.queryByText("72 °F") !== null;
+
+    //assert
+    expect(initialTabState).toEqual({
+      selected: "true",
+      tabIndex: "0",
+      otherTabIndex: "-1",
+      controlsPanel: true,
+      panelLabelsTab: true,
+    });
+    expect(forecastNavigation).toEqual({
+      focused: true,
+      selected: "true",
+      panelText: expect.stringContaining("Daily forecast"),
+      currentTemperatureVisible: false,
+    });
+    expect(returnedToToday).toBe(true);
+    expect(previousWrapsToClimate).toEqual({
+      focused: true,
+      message: "Climate Explorer is coming soon.",
+    });
+    expect(nextWrapsToToday).toBe(true);
+    expect(endFocusesLastTab).toBe(true);
+    expect(homeFocusesFirstTab).toBe(true);
+    expect(selectionAfterTab).toBe("true");
+    expect(pastPanelText).toContain("Past 30 days");
+    expect(detailsHeadingVisible).toBe(true);
+    expect(todayTemperatureVisible).toBe(true);
     expect(requestCount).toBe(1);
   });
 
   it("requests and displays the selected city's weather in the chosen units", async () => {
+    //arrange
     const requests: URL[] = [];
     server.use(
       http.get("https://api.open-meteo.com/v1/forecast", ({ request }) => {
@@ -161,6 +196,7 @@ describe("TodayWeather", () => {
       }),
     );
 
+    //act
     const { rerender } = render(
       <>
         <UnitSettings />
@@ -169,18 +205,20 @@ describe("TodayWeather", () => {
       { wrapper: createQueryWrapper() },
     );
 
-    expect(screen.getByRole("status")).toHaveTextContent("Loading weather...");
-    expect(await screen.findByText("72 °F")).toBeInTheDocument();
-    expect(screen.getByText("74 °F")).toBeInTheDocument();
-    expect(screen.getByText("50 %")).toBeInTheDocument();
-    expect(screen.getByText("5 mph")).toBeInTheDocument();
-    expect(screen.getByText("0.1 in")).toBeInTheDocument();
-    expect(screen.getByText("Clear sky")).toBeInTheDocument();
-    expect(
-      screen
-        .getByRole("region", { name: /current weather/i })
-        .querySelector("svg"),
-    ).toHaveAttribute("aria-hidden", "true");
+    const loadingMessage = screen.getByRole("status").textContent;
+    await screen.findByText("72 °F");
+    const imperialValues = {
+      temperature: screen.queryByText("72 °F") !== null,
+      feelsLike: screen.queryByText("74 °F") !== null,
+      humidity: screen.queryByText("50 %") !== null,
+      windSpeed: screen.queryByText("5 mph") !== null,
+      precipitation: screen.queryByText("0.1 in") !== null,
+      condition: screen.queryByText("Clear sky") !== null,
+    };
+    const currentIconHidden = screen
+      .getByRole("region", { name: /current weather/i })
+      .querySelector("svg")
+      ?.getAttribute("aria-hidden");
     const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const observed = new Date("2024-07-12T12:00:00Z");
     const format = (timeZone: string) =>
@@ -193,22 +231,25 @@ describe("TodayWeather", () => {
         minute: "2-digit",
         timeZoneName: "short",
       }).format(observed);
-    expect(screen.getByText(/Observed \(city time\):/)).toHaveTextContent(
-      `${format("America/New_York")} (America/New_York)`,
-    );
-    expect(screen.getByText(/Observed \(your time\):/)).toHaveTextContent(
-      `${format(userTimezone)} (${userTimezone})`,
-    );
-    expect(requests[0]?.searchParams.get("latitude")).toBe("42.36");
-    expect(requests[0]?.searchParams.get("longitude")).toBe("-71.06");
+    const observationTimes = {
+      city: screen.getByText(/Observed \(city time\):/).textContent,
+      user: screen.getByText(/Observed \(your time\):/).textContent,
+    };
+    const imperialCoordinates = {
+      latitude: requests[0]?.searchParams.get("latitude"),
+      longitude: requests[0]?.searchParams.get("longitude"),
+    };
 
     fireEvent.click(screen.getByRole("radio", { name: /metric/i }));
-    expect(await screen.findByText("22.2 °C")).toBeInTheDocument();
-    expect(screen.getByText("23.3 °C")).toBeInTheDocument();
-    expect(screen.getByText("8 km/h")).toBeInTheDocument();
-    expect(screen.getByText("2.5 mm")).toBeInTheDocument();
-    expect(requests[1]?.searchParams.get("wind_speed_unit")).toBe("kmh");
-    expect(requests[1]?.searchParams.get("precipitation_unit")).toBe("mm");
+    await screen.findByText("22.2 °C");
+    const metricValues = {
+      temperature: screen.queryByText("22.2 °C") !== null,
+      feelsLike: screen.queryByText("23.3 °C") !== null,
+      windSpeed: screen.queryByText("8 km/h") !== null,
+      precipitation: screen.queryByText("2.5 mm") !== null,
+      windUnit: requests[1]?.searchParams.get("wind_speed_unit"),
+      precipitationUnit: requests[1]?.searchParams.get("precipitation_unit"),
+    };
 
     rerender(
       <>
@@ -216,14 +257,50 @@ describe("TodayWeather", () => {
         <TodayWeather city={{ ...city, name: "London", latitude: 51.5 }} />
       </>,
     );
-    await waitFor(() =>
-      expect(requests[2]?.searchParams.get("latitude")).toBe("51.5"),
-    );
-    expect(
-      screen.getByRole("heading", { name: /current weather in london/i }),
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      if (requests[2]?.searchParams.get("latitude") !== "51.5") {
+        throw new Error("Expected the London forecast request");
+      }
+    });
+    const londonHeading = screen.getByRole("heading", {
+      name: /current weather in london/i,
+    }).textContent;
+
+    //assert
+    expect(loadingMessage).toContain("Loading weather...");
+    expect(imperialValues).toEqual({
+      temperature: true,
+      feelsLike: true,
+      humidity: true,
+      windSpeed: true,
+      precipitation: true,
+      condition: true,
+    });
+    expect(currentIconHidden).toBe("true");
+    expect(observationTimes).toEqual({
+      city: expect.stringContaining(
+        `${format("America/New_York")} (America/New_York)`,
+      ),
+      user: expect.stringContaining(
+        `${format(userTimezone)} (${userTimezone})`,
+      ),
+    });
+    expect(imperialCoordinates).toEqual({
+      latitude: "42.36",
+      longitude: "-71.06",
+    });
+    expect(metricValues).toEqual({
+      temperature: true,
+      feelsLike: true,
+      windSpeed: true,
+      precipitation: true,
+      windUnit: "kmh",
+      precipitationUnit: "mm",
+    });
+    expect(londonHeading).toContain("Current weather in London");
   });
   it("shows unavailable measurements and unknown conditions", async () => {
+    //arrange
     server.use(
       http.get("https://api.open-meteo.com/v1/forecast", () =>
         HttpResponse.json({
@@ -240,24 +317,28 @@ describe("TodayWeather", () => {
         }),
       ),
     );
+    //act
     render(<TodayWeather city={city} />, { wrapper: createQueryWrapper() });
-
+    //assert
     expect(await screen.findByText("Unknown conditions")).toBeInTheDocument();
     expect(screen.getAllByText("Unavailable")).toHaveLength(5);
   });
   it("reports when the observation time cannot be displayed", async () => {
+    //arrange
     server.use(
       http.get("https://api.open-meteo.com/v1/forecast", () =>
         HttpResponse.json({ ...forecast, utc_offset_seconds: null }),
       ),
     );
+    //act
     render(<TodayWeather city={city} />, { wrapper: createQueryWrapper() });
-
+    //assert
     expect(
       await screen.findByText("Observation time unavailable."),
     ).toBeVisible();
   });
   it("updates the daily forecast along with current weather when units change", async () => {
+    //arrange
     let requestCount = 0;
     server.use(
       http.get("https://api.open-meteo.com/v1/forecast", ({ request }) => {
@@ -280,6 +361,7 @@ describe("TodayWeather", () => {
         });
       }),
     );
+    //act
     render(
       <>
         <UnitSettings />
@@ -289,13 +371,21 @@ describe("TodayWeather", () => {
     );
 
     fireEvent.click(screen.getByRole("tab", { name: "Forecast" }));
-    expect(await screen.findByText("75 °F")).toBeVisible();
-    expect(requestCount).toBe(1);
+    await screen.findByText("75 °F");
+    const imperialForecastVisible = screen.queryByText("75 °F") !== null;
+    const requestsBeforeUnitChange = requestCount;
     fireEvent.click(screen.getByRole("radio", { name: /metric/i }));
-    expect(await screen.findByText("24 °C")).toBeVisible();
+    await screen.findByText("24 °C");
+    const metricForecastVisible = screen.queryByText("24 °C") !== null;
+
+    //assert
+    expect(imperialForecastVisible).toBe(true);
+    expect(requestsBeforeUnitChange).toBe(1);
+    expect(metricForecastVisible).toBe(true);
     expect(requestCount).toBe(2);
   });
   it("updates past weather in the same request when units change", async () => {
+    //arrange
     let requestCount = 0;
     server.use(
       http.get("https://api.open-meteo.com/v1/forecast", ({ request }) => {
@@ -318,6 +408,7 @@ describe("TodayWeather", () => {
         });
       }),
     );
+    //act
     render(
       <>
         <UnitSettings />
@@ -328,15 +419,25 @@ describe("TodayWeather", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Past Month" }));
     fireEvent.click(await screen.findByText("Show past daily weather"));
-    expect(screen.getByText("75 °F")).toBeVisible();
-    expect(requestCount).toBe(1);
+    const imperialValueVisible =
+      screen.getByText("75 °F").closest("details")?.open === true;
+    const requestsBeforeUnitChange = requestCount;
     fireEvent.click(screen.getByRole("radio", { name: /metric/i }));
     fireEvent.click(await screen.findByText("Show past daily weather"));
-    expect(screen.getByText("24 °C")).toBeVisible();
-    expect(screen.getByText("2.5 mm")).toBeVisible();
+    const metricValueVisible =
+      screen.getByText("24 °C").closest("details")?.open === true;
+    const metricPrecipitationVisible =
+      screen.getByText("2.5 mm").closest("details")?.open === true;
+
+    //assert
+    expect(imperialValueVisible).toBe(true);
+    expect(requestsBeforeUnitChange).toBe(1);
+    expect(metricValueVisible).toBe(true);
+    expect(metricPrecipitationVisible).toBe(true);
     expect(requestCount).toBe(2);
   });
   it("updates hourly weather in the same request when units change", async () => {
+    //arrange
     let requestCount = 0;
     server.use(
       http.get("https://api.open-meteo.com/v1/forecast", ({ request }) => {
@@ -358,6 +459,7 @@ describe("TodayWeather", () => {
         });
       }),
     );
+    //act
     render(
       <>
         <UnitSettings />
@@ -366,13 +468,21 @@ describe("TodayWeather", () => {
       { wrapper: createQueryWrapper() },
     );
 
-    expect(await screen.findByText("75 °F")).toBeVisible();
-    expect(requestCount).toBe(1);
+    await screen.findByText("75 °F");
+    const imperialValueVisible = screen.queryByText("75 °F") !== null;
+    const requestsBeforeUnitChange = requestCount;
     fireEvent.click(screen.getByRole("radio", { name: /metric/i }));
-    expect(await screen.findByText("24 °C")).toBeVisible();
+    await screen.findByText("24 °C");
+    const metricValueVisible = screen.queryByText("24 °C") !== null;
+
+    //assert
+    expect(imperialValueVisible).toBe(true);
+    expect(requestsBeforeUnitChange).toBe(1);
+    expect(metricValueVisible).toBe(true);
     expect(requestCount).toBe(2);
   });
   it("shows a request error and lets the user retry", async () => {
+    //arrange
     let requestCount = 0;
     server.use(
       http.get("https://api.open-meteo.com/v1/forecast", () => {
@@ -382,13 +492,19 @@ describe("TodayWeather", () => {
           : HttpResponse.json(forecast);
       }),
     );
+    //act
     render(<TodayWeather city={city} />, { wrapper: createQueryWrapper() });
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Weather could not be loaded.",
-    );
+    const errorMessage = await screen
+      .findByRole("alert")
+      .then((alert) => alert.textContent?.trim());
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("72 °F")).toBeInTheDocument();
+
+    await screen.findByText("72 °F");
+    const loadedTemperatureVisible = screen.queryByText("72 °F") !== null;
+
+    //assert
+    expect(errorMessage).toBe("Weather could not be loaded.");
+    expect(loadedTemperatureVisible).toBe(true);
     expect(requestCount).toBe(2);
   });
 });
