@@ -68,6 +68,7 @@ function ResettableClimateChart({
     chartRef.current.dispatchAction({ type: "legendAllSelect" });
   }, [resetKey]);
 
+  // Replace obsolete series without resetting the chart's zoom or legend state.
   return (
     <ReactEChartsCore
       aria-label={ariaLabel}
@@ -79,6 +80,7 @@ function ResettableClimateChart({
       onEvents={events}
       option={option}
       opts={{ renderer: "canvas" }}
+      replaceMerge={["series"]}
       role="img"
       style={{ height, width: "100%" }}
     />

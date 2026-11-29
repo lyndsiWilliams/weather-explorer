@@ -102,10 +102,17 @@ const city: GeocodingResult = {
   longitude: -71.06,
 };
 
-function renderExplorer() {
-  return render(<ClimateExplorer city={city} units={unitSystems.imperial} />, {
-    wrapper: createQueryWrapper(),
-  });
+function renderExplorer(savedCities: GeocodingResult[] = []) {
+  return render(
+    <ClimateExplorer
+      city={city}
+      units={unitSystems.imperial}
+      savedCities={savedCities}
+    />,
+    {
+      wrapper: createQueryWrapper(),
+    },
+  );
 }
 
 function respondWithArchive(request: Request) {
@@ -124,6 +131,83 @@ function respondWithArchive(request: Request) {
 }
 
 describe("ClimateExplorer", () => {
+  it("adds multiple saved cities without replacing the pinned city or exceeding the limit", async () => {
+    // arrange
+    const savedCities: GeocodingResult[] = [
+      city,
+      ...["London", "Paris", "Rome", "Tokyo", "Sydney"].map((name, index) => ({
+        id: index + 10,
+        name,
+        latitude: index + 10,
+        longitude: index + 20,
+      })),
+    ];
+    server.use(
+      http.get("https://archive-api.open-meteo.com/v1/archive", ({ request }) =>
+        respondWithArchive(request),
+      ),
+    );
+    renderExplorer(savedCities);
+    await screen.findByText(/Showing 2 of 2 daily records/);
+
+    // act
+    const picker = screen.getByText("Add saved cities to comparison");
+    const initiallyClosed = picker.closest("details")?.open === false;
+    fireEvent.click(picker);
+    const pinnedButton = screen.queryByRole("button", {
+      name: "Add Boston, Massachusetts, United States to comparison",
+    });
+    for (const name of ["London", "Paris", "Rome", "Tokyo"]) {
+      fireEvent.click(
+        screen.getByRole("button", { name: `Add ${name} to comparison` }),
+      );
+    }
+    await screen.findByText(/Showing 10 of 10 daily records/);
+    const atCapacity = screen
+      .getByRole("button", {
+        name: "Add Sydney to comparison",
+      })
+      .hasAttribute("disabled");
+    fireEvent.click(screen.getByRole("button", { name: "Remove London" }));
+
+    // assert
+    expect(initiallyClosed).toBe(true);
+    expect(pinnedButton).not.toBeInTheDocument();
+    expect(picker).toHaveFocus();
+    expect(screen.getByText("(pinned)").closest("li")).toHaveTextContent(
+      "Boston, Massachusetts, United States",
+    );
+    expect(atCapacity).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "Add London to comparison" }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Add Sydney to comparison" }),
+    ).toBeEnabled();
+    expect(
+      screen.queryByRole("button", { name: "Add Paris to comparison" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("explains when all saved cities are already compared", async () => {
+    // arrange
+    server.use(
+      http.get("https://archive-api.open-meteo.com/v1/archive", ({ request }) =>
+        respondWithArchive(request),
+      ),
+    );
+    renderExplorer([city]);
+    await screen.findByText(/Showing 2 of 2 daily records/);
+
+    // act
+    fireEvent.click(screen.getByText("Add saved cities to comparison"));
+
+    // assert
+    expect(
+      screen.getByText("All saved cities are already in the comparison."),
+    ).toBeVisible();
+  });
+
   it("keeps chart rows stable across unrelated explorer updates", async () => {
     // arrange
     chartRowsByRender.length = 0;

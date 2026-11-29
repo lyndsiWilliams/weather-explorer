@@ -93,10 +93,10 @@ describe("createClimateChartOptions", () => {
       data: ["2024-01-01", "2024-01-02"],
     });
     expect(imperial.temperature.series).toMatchObject([
-      { name: "Boston high", data: [50, null] },
-      { name: "Boston low", data: [30, null] },
-      { name: "Los Angeles high", data: [80, 82] },
-      { name: "Los Angeles low", data: [60, 62] },
+      { name: "Boston (High)", data: [50, null] },
+      { name: "Boston (Low)", data: [30, null] },
+      { name: "Los Angeles (High)", data: [80, 82] },
+      { name: "Los Angeles (Low)", data: [60, 62] },
     ]);
     expect(imperial.precipitation.series).toMatchObject([
       { name: "Boston", data: [0.1, null], type: "bar" },

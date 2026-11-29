@@ -141,6 +141,7 @@ function App() {
         {location.city && (
           <TodayWeather
             city={location.city}
+            savedCities={savedCities.cities}
             unitSystem={view.units}
             activeTab={view.tab}
             onTabChange={(tab) => changeView(tab, view.units)}

@@ -20,6 +20,7 @@ export function setClimateDateFilter(
 
   const filterModel =
     date === null ? null : { filterType: "text", type: "equals", filter: date };
+  // AG Grid applies the model asynchronously before filters can be refreshed.
   void api
     .setColumnFilterModel("date", filterModel)
     .then(() => api.onFilterChanged());

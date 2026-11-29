@@ -35,6 +35,7 @@ const ClimateExplorer = lazy(() =>
 
 interface TodayWeatherProps {
   city: GeocodingResult;
+  savedCities: GeocodingResult[];
   unitSystem: UnitSystem;
   activeTab: WeatherTab;
   onTabChange: (tab: WeatherTab) => void;
@@ -42,6 +43,7 @@ interface TodayWeatherProps {
 
 export function TodayWeather({
   city,
+  savedCities,
   unitSystem,
   activeTab,
   onTabChange,
@@ -164,7 +166,11 @@ export function TodayWeather({
                   </p>
                 }
               >
-                <ClimateExplorer city={city} units={units} />
+                <ClimateExplorer
+                  city={city}
+                  units={units}
+                  savedCities={savedCities}
+                />
               </Suspense>
             )
           ) : activeTab === tab.id ? (

@@ -59,6 +59,7 @@ const modules = [
 interface ClimateExplorerProps {
   city: GeocodingResult;
   units: WeatherUnits;
+  savedCities: GeocodingResult[];
 }
 
 interface ClimateQueryData {
@@ -86,7 +87,11 @@ const numberColumn = (
   valueFormatter: (params) => formatWeatherValue(params.value ?? null, unit),
 });
 
-export function ClimateExplorer({ city, units }: ClimateExplorerProps) {
+export function ClimateExplorer({
+  city,
+  units,
+  savedCities,
+}: ClimateExplorerProps) {
   const [additionalCities, setAdditionalCities] = useState<GeocodingResult[]>(
     [],
   );
@@ -100,6 +105,7 @@ export function ClimateExplorer({ city, units }: ClimateExplorerProps) {
   const [filteredRows, setFilteredRows] = useState<ClimateRow[] | null>(null);
   const [chartDate, setChartDate] = useState<string | null>(null);
   const gridApiRef = useRef<GridApi<ClimateRow> | null>(null);
+  const savedCitiesSummaryRef = useRef<HTMLElement>(null);
   const latestDate = getYesterdayDate();
   const datePickerBounds = getClimateDatePickerBounds(dateRange, latestDate);
   const rangeError = validateClimateDateRange(dateRange, latestDate);
@@ -112,6 +118,10 @@ export function ClimateExplorer({ city, units }: ClimateExplorerProps) {
         ),
       ].slice(0, MAX_COMPARISON_CITIES),
     [additionalCities, city],
+  );
+  const availableSavedCities = savedCities.filter(
+    (savedCity) =>
+      !cities.some((comparedCity) => areSameCity(comparedCity, savedCity)),
   );
   const { queries, rows } = useQueries({
     queries: cities.map((comparisonCity) => ({
@@ -298,6 +308,47 @@ export function ClimateExplorer({ city, units }: ClimateExplorerProps) {
               </li>
             ))}
           </ul>
+          {savedCities.length > 0 && (
+            <details className="mt-4">
+              <summary
+                className="cursor-pointer text-sm font-medium text-sky-800 focus-visible:outline-2 focus-visible:outline-sky-700"
+                ref={savedCitiesSummaryRef}
+              >
+                Add saved cities to comparison
+              </summary>
+              {availableSavedCities.length === 0 ? (
+                <p className="mt-2 text-sm text-slate-600">
+                  All saved cities are already in the comparison.
+                </p>
+              ) : (
+                <>
+                  {cities.length >= MAX_COMPARISON_CITIES && (
+                    <p className="mt-2 text-sm text-slate-600">
+                      Remove a compared city to add another.
+                    </p>
+                  )}
+                  <ul className="mt-2 flex flex-wrap gap-2">
+                    {availableSavedCities.map((savedCity) => (
+                      <li key={savedCity.id}>
+                        <button
+                          aria-label={`Add ${getCityLabel(savedCity)} to comparison`}
+                          className="cursor-pointer rounded border border-slate-300 px-2 py-1 text-sm text-sky-800 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
+                          disabled={cities.length >= MAX_COMPARISON_CITIES}
+                          onClick={() => {
+                            savedCitiesSummaryRef.current?.focus();
+                            selectComparisonCity(savedCity);
+                          }}
+                          type="button"
+                        >
+                          {getCityLabel(savedCity)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </details>
+          )}
           {cities.length < MAX_COMPARISON_CITIES && (
             <div className="mt-4">
               <CitySearch

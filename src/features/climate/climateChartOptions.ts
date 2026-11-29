@@ -17,6 +17,7 @@ export function createClimateChartOptions(
   const cities = [
     ...new Map(rows.map((row) => [row.cityId, row.cityName])).entries(),
   ];
+  // Align each city's values to the shared date axis, including missing dates.
   const rowsByCityAndDate = new Map(
     rows.map((row) => [`${row.cityId}:${row.date}`, row]),
   );
@@ -55,14 +56,14 @@ export function createClimateChartOptions(
       series: cities.flatMap(([cityId, cityName]) => [
         {
           type: "line",
-          name: `${cityName} high`,
+          name: `${cityName} (High)`,
           data: dates.map((date) => getRow(cityId, date)?.high ?? null),
           showSymbol: false,
           connectNulls: false,
         },
         {
           type: "line",
-          name: `${cityName} low`,
+          name: `${cityName} (Low)`,
           data: dates.map((date) => getRow(cityId, date)?.low ?? null),
           showSymbol: false,
           connectNulls: false,

@@ -13,6 +13,81 @@ describe("App", () => {
     useUnitSettings.setState({ unitSystem: "imperial", storageError: null });
   });
   describe("successful navigation", () => {
+    it("shares saved cities with Climate Explorer as the list changes", async () => {
+      // arrange
+      localStorage.setItem(
+        "weather-explorer-saved-cities",
+        JSON.stringify([
+          { id: 2, name: "London", latitude: 51.5, longitude: -0.12 },
+          { id: 3, name: "Paris", latitude: 48.86, longitude: 2.35 },
+        ]),
+      );
+      window.history.replaceState(
+        null,
+        "",
+        "/?city=Boston&cityId=1&latitude=42&longitude=-71&tab=climate",
+      );
+      server.use(
+        http.get("https://archive-api.open-meteo.com/v1/archive", () =>
+          HttpResponse.json({
+            timezone: "UTC",
+            daily: {
+              time: [],
+              temperature_2m_max: [],
+              temperature_2m_min: [],
+              precipitation_sum: [],
+            },
+          }),
+        ),
+        http.get("https://api.open-meteo.com/v1/forecast", () =>
+          HttpResponse.json({
+            timezone: "UTC",
+            utc_offset_seconds: 0,
+            current: {},
+            hourly: { time: [] },
+            daily: { time: [] },
+          }),
+        ),
+      );
+      render(<App />, { wrapper: createQueryWrapper() });
+      fireEvent.click(
+        await screen.findByText("Add saved cities to comparison"),
+      );
+      const addLondon = await screen.findByRole("button", {
+        name: "Add London to comparison",
+      });
+
+      // act
+      fireEvent.click(addLondon);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Add Paris to comparison" }),
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Save current city" }),
+      );
+      fireEvent.click(screen.getByText("Show saved cities"));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Remove London from saved cities" }),
+      );
+
+      // assert
+      expect(
+        screen.getByRole("heading", { name: "Compared cities (3/5)" }),
+      ).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: "Remove London" }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: "Add London to comparison" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Add Boston to comparison" }),
+      ).not.toBeInTheDocument();
+      expect(new URL(window.location.href).searchParams.get("city")).toBe(
+        "Boston",
+      );
+    });
+
     it("opens a saved city using the existing shareable navigation", () => {
       // arrange
       localStorage.setItem(

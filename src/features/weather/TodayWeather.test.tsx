@@ -43,6 +43,7 @@ function TodayWeather({ city }: { city: GeocodingResult }) {
   return (
     <WeatherView
       city={city}
+      savedCities={[]}
       unitSystem={unitSystem}
       activeTab={activeTab}
       onTabChange={setActiveTab}
@@ -214,6 +215,7 @@ describe("TodayWeather", () => {
     const weatherView = (activeTab: WeatherTab) => (
       <WeatherView
         city={city}
+        savedCities={[]}
         unitSystem="imperial"
         activeTab={activeTab}
         onTabChange={onTabChange}
