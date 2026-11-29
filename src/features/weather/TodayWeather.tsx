@@ -1,5 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useId, type KeyboardEvent } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { fetchForecast } from "../../api/openMeteo";
 import { retryDelay, shouldRetryRequest } from "../../api/queryRetry";
 import type { GeocodingResult } from "../../api/types";
@@ -20,6 +27,12 @@ const WeatherDetails = lazy(() =>
   })),
 );
 
+const ClimateExplorer = lazy(() =>
+  import("../climate/ClimateExplorer").then((module) => ({
+    default: module.ClimateExplorer,
+  })),
+);
+
 interface TodayWeatherProps {
   city: GeocodingResult;
   unitSystem: UnitSystem;
@@ -34,6 +47,9 @@ export function TodayWeather({
   onTabChange,
 }: TodayWeatherProps) {
   const tabId = useId();
+  const [climateVisited, setClimateVisited] = useState(
+    () => activeTab === "climate",
+  );
   const units = unitSystems[unitSystem];
   const { data, isPending, isError, refetch } = useQuery({
     // Location and units are part of the cache key so changing either refetches.
@@ -59,6 +75,21 @@ export function TodayWeather({
       )
     : null;
 
+  useEffect(() => {
+    if (activeTab === "climate" && !climateVisited) {
+      // Preserve Climate Explorer state when browser history opens the tab.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setClimateVisited(true);
+    }
+  }, [activeTab, climateVisited]);
+
+  function selectTab(tab: WeatherTab) {
+    if (tab === "climate") {
+      setClimateVisited(true);
+    }
+    onTabChange(tab);
+  }
+
   function navigateTabs(
     event: KeyboardEvent<HTMLButtonElement>,
     index: number,
@@ -82,7 +113,7 @@ export function TodayWeather({
     }
 
     event.preventDefault();
-    onTabChange(weatherTabs[nextIndex].id);
+    selectTab(weatherTabs[nextIndex].id);
     // The buttons share this tablist, so moving focus follows the selected tab.
     const buttons =
       event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>(
@@ -102,10 +133,10 @@ export function TodayWeather({
           <button
             aria-controls={`${tabId}-${tab.id}-panel`}
             aria-selected={activeTab === tab.id}
-            className="shrink-0 rounded-t px-3 py-2 font-medium text-sky-800 aria-selected:border-b-2 aria-selected:border-sky-700 focus-visible:outline-2 focus-visible:outline-sky-700"
+            className="shrink-0 cursor-pointer rounded-t px-3 py-2 font-medium text-sky-800 aria-selected:border-b-2 aria-selected:border-sky-700 focus-visible:outline-2 focus-visible:outline-sky-700"
             id={`${tabId}-${tab.id}-tab`}
             key={tab.id}
-            onClick={() => onTabChange(tab.id)}
+            onClick={() => selectTab(tab.id)}
             onKeyDown={(event) => navigateTabs(event, index)}
             role="tab"
             tabIndex={activeTab === tab.id ? 0 : -1}
@@ -124,12 +155,20 @@ export function TodayWeather({
           role="tabpanel"
           tabIndex={0}
         >
-          {activeTab === tab.id &&
-            (tab.id === "climate" ? (
-              <p className="mt-6 text-slate-600">
-                Climate Explorer is coming soon.
-              </p>
-            ) : isPending ? (
+          {tab.id === "climate" ? (
+            (activeTab === "climate" || climateVisited) && (
+              <Suspense
+                fallback={
+                  <p className="mt-6 text-slate-600" role="status">
+                    Loading Climate Explorer...
+                  </p>
+                }
+              >
+                <ClimateExplorer city={city} units={units} />
+              </Suspense>
+            )
+          ) : activeTab === tab.id ? (
+            isPending ? (
               <p className="mt-6 text-slate-600" role="status">
                 Loading weather...
               </p>
@@ -243,10 +282,11 @@ export function TodayWeather({
                 <WeatherDetails
                   forecast={data}
                   units={units}
-                  onNavigateToClimate={() => onTabChange("climate")}
+                  onNavigateToClimate={() => selectTab("climate")}
                 />
               </Suspense>
-            ))}
+            )
+          ) : null}
         </div>
       ))}
     </>

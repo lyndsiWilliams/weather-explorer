@@ -13,15 +13,12 @@ describe("App", () => {
     useUnitSettings.setState({ unitSystem: "imperial", storageError: null });
   });
   describe("successful navigation", () => {
-    it("renders the dashboard heading and introduction", () => {
+    it("renders the dashboard heading and city search", () => {
       // arrange & act
       render(<App />, { wrapper: createQueryWrapper() });
       //assert
       expect(
         screen.getByRole("heading", { level: 1, name: "Weather Explorer" }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByText("The weather dashboard is coming together."),
       ).toBeInTheDocument();
       expect(
         screen.getByRole("combobox", { name: "Search city" }),

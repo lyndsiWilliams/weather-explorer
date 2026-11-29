@@ -106,9 +106,6 @@ function App() {
         <header className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-3xl font-semibold">Weather Explorer</h1>
-            <p className="mt-3 text-slate-600">
-              The weather dashboard is coming together.
-            </p>
           </div>
           <div className="w-full sm:max-w-sm">
             <CitySearch onSelect={selectCity} selectedCity={location.city} />

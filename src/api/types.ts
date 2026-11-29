@@ -26,6 +26,7 @@ export interface GeocodingResult extends LocationCoordinates {
   id: number;
   name: string;
   country?: string;
+  country_code?: string;
   admin1?: string; // Open-Meteo's first-level administrative region, such as a state.
   timezone?: string;
   population?: number;

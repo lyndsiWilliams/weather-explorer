@@ -56,7 +56,7 @@ export function createTemperatureChartOption(
       enabled: true,
       description: `Hourly temperatures from the past 30 days through the forecast, in ${unit}. The dashed vertical line marks now.`,
     },
-    grid: { left: 58, right: 24, top: 24, bottom: 36, containLabel: true },
+    grid: { left: 16, right: 16, top: 24, bottom: 36, containLabel: true },
     tooltip: {
       trigger: "axis",
       formatter: (params) => {

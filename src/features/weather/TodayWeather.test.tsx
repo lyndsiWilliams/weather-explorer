@@ -20,6 +20,12 @@ vi.mock("./TemperatureTimeline", () => ({
   TemperatureTimeline: () => <div data-testid="temperature-timeline" />,
 }));
 
+vi.mock("../climate/ClimateExplorer", () => ({
+  ClimateExplorer: ({ city }: { city: GeocodingResult }) => (
+    <div data-testid="climate-explorer">Climate Explorer for {city.name}</div>
+  ),
+}));
+
 function UnitSettings() {
   const unitSystem = useUnitSettings((state) => state.unitSystem);
   const setUnitSystem = useUnitSettings((state) => state.setUnitSystem);
@@ -133,7 +139,7 @@ describe("TodayWeather", () => {
     fireEvent.keyDown(today, { key: "ArrowLeft" });
     const previousWrapsToClimate = {
       focused: climate === document.activeElement,
-      message: screen.getByText("Climate Explorer is coming soon.").textContent,
+      message: (await screen.findByTestId("climate-explorer")).textContent,
     };
     fireEvent.keyDown(climate, { key: "ArrowRight" });
     const nextWrapsToToday = today === document.activeElement;
@@ -156,7 +162,7 @@ describe("TodayWeather", () => {
     fireEvent.click(screen.getByRole("button", { name: "Climate Explorer" }));
     const climateLinkNavigation = {
       selected: climate.getAttribute("aria-selected"),
-      message: screen.getByText("Climate Explorer is coming soon.").textContent,
+      message: (await screen.findByTestId("climate-explorer")).textContent,
     };
     fireEvent.click(today);
     const todayTemperatureVisible = screen.queryByText("72 °F") !== null;
@@ -169,6 +175,9 @@ describe("TodayWeather", () => {
       controlsPanel: true,
       panelLabelsTab: true,
     });
+    [today, daily, past, details, climate].forEach((tab) => {
+      expect(tab).toHaveClass("cursor-pointer");
+    });
     expect(forecastNavigation).toEqual({
       focused: true,
       selected: "true",
@@ -178,7 +187,7 @@ describe("TodayWeather", () => {
     expect(returnedToToday).toBe(true);
     expect(previousWrapsToClimate).toEqual({
       focused: true,
-      message: "Climate Explorer is coming soon.",
+      message: "Climate Explorer for Boston",
     });
     expect(nextWrapsToToday).toBe(true);
     expect(endFocusesLastTab).toBe(true);
@@ -188,10 +197,40 @@ describe("TodayWeather", () => {
     expect(detailsHeadingVisible).toBe(true);
     expect(climateLinkNavigation).toEqual({
       selected: "true",
-      message: "Climate Explorer is coming soon.",
+      message: "Climate Explorer for Boston",
     });
     expect(todayTemperatureVisible).toBe(true);
     expect(requestCount).toBe(1);
+  });
+
+  it("keeps the Climate Explorer mounted when browser history opens its tab", async () => {
+    // arrange
+    server.use(
+      http.get("https://api.open-meteo.com/v1/forecast", () =>
+        HttpResponse.json(forecast),
+      ),
+    );
+    const onTabChange = vi.fn();
+    const weatherView = (activeTab: WeatherTab) => (
+      <WeatherView
+        city={city}
+        unitSystem="imperial"
+        activeTab={activeTab}
+        onTabChange={onTabChange}
+      />
+    );
+    const { rerender } = render(weatherView("today"), {
+      wrapper: createQueryWrapper(),
+    });
+
+    // act
+    rerender(weatherView("climate"));
+    const climate = await screen.findByTestId("climate-explorer");
+    rerender(weatherView("today"));
+
+    // assert
+    expect(climate).toBeInTheDocument();
+    expect(screen.getByTestId("climate-explorer")).toBeInTheDocument();
   });
 
   it("requests and displays the selected city's weather in the chosen units", async () => {

@@ -9,6 +9,7 @@ import * as echarts from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
 import ReactEChartsCore from "echarts-for-react/lib/core";
 import { useMemo } from "react";
+import { ExpandableChart } from "../../components/ExpandableChart";
 import type { ForecastResponse, TemperatureUnit } from "../../api/types";
 import { createTemperatureChartOption } from "./temperatureChart";
 
@@ -36,36 +37,31 @@ export function TemperatureTimeline({
   );
 
   return (
-    <section
-      aria-labelledby="temperature-timeline-heading"
-      className="mt-5 rounded-md bg-slate-50 p-4"
-    >
-      <h3
-        className="text-lg font-semibold text-slate-900"
-        id="temperature-timeline-heading"
-      >
-        Past and forecast temperature
-      </h3>
-      <p className="mt-1 text-sm text-slate-600">
-        Hourly temperatures are shown in the selected city&apos;s timezone. The
-        dashed line marks now.
-      </p>
-      {option ? (
-        <ReactEChartsCore
-          aria-label="Hourly temperature history and forecast with a dashed line marking now."
-          echarts={echarts}
-          lazyUpdate
-          notMerge
-          option={option}
-          opts={{ renderer: "svg" }}
-          role="img"
-          style={{ height: 320, width: "100%" }}
-        />
-      ) : (
-        <p className="mt-3 text-sm text-slate-600" role="status">
-          Temperature chart is unavailable for this forecast.
-        </p>
-      )}
-    </section>
+    <ExpandableChart
+      canExpand={option !== null}
+      description="Hourly temperatures are shown in the selected city's timezone. The dashed line marks now."
+      renderChart={(expanded) =>
+        option ? (
+          <ReactEChartsCore
+            aria-label="Hourly temperature history and forecast with a dashed line marking now."
+            echarts={echarts}
+            lazyUpdate
+            notMerge
+            option={option}
+            opts={{ renderer: "svg" }}
+            role="img"
+            style={{
+              height: expanded ? "min(65vh, 42rem)" : 320,
+              width: "100%",
+            }}
+          />
+        ) : (
+          <p className="mt-3 text-sm text-slate-600" role="status">
+            Temperature chart is unavailable for this forecast.
+          </p>
+        )
+      }
+      title="Past and forecast temperature"
+    />
   );
 }

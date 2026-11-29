@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { EChartsOption } from "echarts";
 import { describe, expect, it, vi } from "vitest";
 import type { ForecastResponse } from "../../api/types";
@@ -10,12 +10,14 @@ vi.mock("echarts-for-react/lib/core", () => ({
     option: { series?: unknown };
     role?: string;
     "aria-label"?: string;
+    style?: { height?: number | string };
   }) => (
     <div
       aria-label={props["aria-label"]}
       data-series-count={
         Array.isArray(props.option.series) ? props.option.series.length : 0
       }
+      data-height={props.style?.height}
       data-testid="temperature-chart"
       role={props.role}
     />
@@ -278,11 +280,16 @@ describe("TemperatureTimeline", () => {
       screen.getByRole("heading", { name: "Past and forecast temperature" }),
     ).toBeVisible();
     expect(
+      screen.getByRole("button", {
+        name: "Maximize Past and forecast temperature",
+      }),
+    ).toBeVisible();
+    expect(
       screen.getByRole("img", {
         name: "Hourly temperature history and forecast with a dashed line marking now.",
       }),
     ).toHaveAttribute("data-series-count", "1");
-    expect(screen.getByText(/The dashed line marks now/)).toBeVisible();
+    expect(screen.getAllByText(/The dashed line marks now/)[0]).toBeVisible();
   });
 
   it("shows an unavailable state if a chart cannot be built", () => {
@@ -301,5 +308,33 @@ describe("TemperatureTimeline", () => {
     expect(
       screen.getByText("Temperature chart is unavailable for this forecast."),
     ).toHaveAttribute("role", "status");
+  });
+
+  it("expands the timeline chart to a larger dialog view", () => {
+    // arrange
+    render(
+      <TemperatureTimeline forecast={forecast} temperatureUnit="fahrenheit" />,
+    );
+    const inlineChart = screen.getByRole("img", {
+      name: "Hourly temperature history and forecast with a dashed line marking now.",
+    });
+
+    // act
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Maximize Past and forecast temperature",
+      }),
+    );
+    const expandedChart = within(
+      screen.getByRole("dialog", {
+        name: "Past and forecast temperature",
+      }),
+    ).getByRole("img", {
+      name: "Hourly temperature history and forecast with a dashed line marking now.",
+    });
+
+    // assert
+    expect(inlineChart).toHaveAttribute("data-height", "320");
+    expect(expandedChart).toHaveAttribute("data-height", "min(65vh, 42rem)");
   });
 });

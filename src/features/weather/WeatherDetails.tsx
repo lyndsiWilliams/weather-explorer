@@ -200,7 +200,7 @@ export function WeatherDetails({
         >
           Climate Explorer
         </button>{" "}
-        tab (coming soon). Times are shown in the selected city&apos;s timezone.
+        tab. Times are shown in the selected city&apos;s timezone.
       </p>
       <Suspense
         fallback={

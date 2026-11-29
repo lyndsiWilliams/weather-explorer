@@ -7,6 +7,7 @@ const CITY_PARAMS = [
   "longitude",
   "region",
   "country",
+  "countryCode",
 ] as const;
 const INVALID_CITY_MESSAGE =
   "The city in this link is invalid. Search for a city to continue.";
@@ -55,8 +56,10 @@ export function readCityFromUrl(url: URL): CityUrlState {
   };
   const region = params.get("region");
   const country = params.get("country");
+  const countryCode = params.get("countryCode");
   if (region) city.admin1 = region;
   if (country) city.country = country;
+  if (countryCode) city.country_code = countryCode;
   return { city, error: null };
 }
 
@@ -75,6 +78,11 @@ export function urlWithCity(url: URL, city: GeocodingResult): URL {
     nextUrl.searchParams.set("country", city.country);
   } else {
     nextUrl.searchParams.delete("country");
+  }
+  if (city.country_code) {
+    nextUrl.searchParams.set("countryCode", city.country_code);
+  } else {
+    nextUrl.searchParams.delete("countryCode");
   }
   return nextUrl;
 }

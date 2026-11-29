@@ -9,6 +9,7 @@ const city: GeocodingResult = {
   longitude: 6.7,
   admin1: "São Tomé",
   country: "São Tomé & Príncipe",
+  country_code: "ST",
 };
 
 describe("city URL", () => {
@@ -21,6 +22,7 @@ describe("city URL", () => {
     //assert
     expect(result).toEqual({ city, error: null });
     expect(url.searchParams.get("view")).toBe("today");
+    expect(url.searchParams.get("countryCode")).toBe("ST");
     expect(url.hash).toBe("#weather");
     expect(original.searchParams.has("city")).toBe(false);
   });
@@ -39,6 +41,7 @@ describe("city URL", () => {
     //assert
     expect(next.searchParams.has("region")).toBe(false);
     expect(next.searchParams.has("country")).toBe(false);
+    expect(next.searchParams.has("countryCode")).toBe(false);
     expect(result).toEqual({ city: nextCity, error: null });
   });
   it("treats a URL without city parameters as an empty selection", () => {
@@ -54,6 +57,10 @@ describe("city URL", () => {
     [
       "duplicate field",
       "?city=Boston&city=London&cityId=1&latitude=1&longitude=1",
+    ],
+    [
+      "duplicate country code",
+      "?city=Boston&cityId=1&latitude=1&longitude=1&countryCode=US&countryCode=CA",
     ],
     ["empty name", "?city=%20&cityId=1&latitude=1&longitude=1"],
     ["missing id", "?city=Boston&latitude=1&longitude=1"],
