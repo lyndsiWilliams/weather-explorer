@@ -1,6 +1,6 @@
 import type { ForecastResponse, WeatherUnits } from "../../api/types";
 import { getWeatherCondition } from "../../api/weatherCodes";
-import { formatObservationTimes } from "../../lib/observationTime";
+import { formatCityDateTime } from "../../lib/observationTime";
 import { toHourlyRows } from "../../lib/transform";
 import { formatWeatherValue } from "./formatWeatherValue";
 
@@ -47,19 +47,29 @@ export function HourlyForecast({ forecast, units }: HourlyForecastProps) {
             <ul className="flex w-max gap-3 pb-3" role="list">
               {hours.map((hour) => {
                 // Convert the API's fixed-offset timestamp to the city's DST-aware time.
-                const cityTime = formatObservationTimes(
+                const cityDateTime = formatCityDateTime(
                   hour.time,
                   forecast.utc_offset_seconds,
                   forecast.timezone,
-                  forecast.timezone,
-                )?.cityTime;
+                );
                 return (
                   <li
                     className="w-48 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm"
                     key={hour.time}
                   >
                     <p className="font-medium">
-                      {cityTime ?? "Time unavailable"}
+                      {cityDateTime ? (
+                        <time dateTime={hour.time}>
+                          <span className="block whitespace-nowrap">
+                            {cityDateTime.time}
+                          </span>
+                          <span className="block whitespace-nowrap">
+                            {cityDateTime.date}
+                          </span>
+                        </time>
+                      ) : (
+                        "Time unavailable"
+                      )}
                     </p>
                     <p className="mt-2 text-slate-600">
                       {getWeatherCondition(hour.weatherCode).label}

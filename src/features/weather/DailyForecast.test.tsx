@@ -5,12 +5,12 @@ import { DailyForecast } from "./DailyForecast";
 
 function expectedCityClockTime(instant: string) {
   const timezone = "America/New_York";
-  return `${new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(undefined, {
     timeZone: timezone,
     hour: "numeric",
     minute: "2-digit",
     timeZoneName: "short",
-  }).format(new Date(instant))} (${timezone})`;
+  }).format(new Date(instant));
 }
 
 const forecast: ForecastResponse = {

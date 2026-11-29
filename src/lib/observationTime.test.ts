@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { formatCityClockTime, formatObservationTimes } from "./observationTime";
+import {
+  formatCityClockTime,
+  formatCityDateTime,
+  formatObservationTimes,
+} from "./observationTime";
 
 function expectedTime(instant: string, timeZone: string): string {
-  return `${new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(undefined, {
     timeZone,
     year: "numeric",
     month: "short",
@@ -10,17 +14,76 @@ function expectedTime(instant: string, timeZone: string): string {
     hour: "numeric",
     minute: "2-digit",
     timeZoneName: "short",
-  }).format(new Date(instant))} (${timeZone})`;
+  }).format(new Date(instant));
 }
 
 function expectedClockTime(instant: string, timeZone: string): string {
-  return `${new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(undefined, {
     timeZone,
     hour: "numeric",
     minute: "2-digit",
     timeZoneName: "short",
-  }).format(new Date(instant))} (${timeZone})`;
+  }).format(new Date(instant));
 }
+
+function expectedCityDateTime(instant: string, timeZone: string) {
+  const date = new Intl.DateTimeFormat(undefined, {
+    timeZone,
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }).format(new Date(instant));
+  const time = expectedClockTime(instant, timeZone);
+  return { date, time };
+}
+
+describe("formatCityDateTime", () => {
+  it("formats the city-local date and DST-aware time separately", () => {
+    // arrange
+    const observations = [
+      ["2024-11-03T01:00", -14400, "2024-11-03T05:00:00Z"],
+      ["2024-11-03T01:00", -18000, "2024-11-03T06:00:00Z"],
+    ] as const;
+    //act
+    const results = observations.map(([time, offset]) =>
+      formatCityDateTime(time, offset, "America/New_York"),
+    );
+    //assert
+    expect(results).toEqual(
+      observations.map(([, , instant]) =>
+        expectedCityDateTime(instant, "America/New_York"),
+      ),
+    );
+  });
+  it("returns null for invalid timestamps, offsets, or timezones", () => {
+    //arrange
+    const inputs = [
+      ["invalid", 0, "UTC"],
+      ["2024-07-12T05:30", NaN, "UTC"],
+      ["2024-07-12T05:30", 0, ""],
+      ["2024-07-12T05:30", 0, "invalid"],
+    ] as const;
+    //act
+    const results = inputs.map(([time, offset, timezone]) =>
+      formatCityDateTime(time, offset, timezone),
+    );
+    //assert
+    expect(results).toEqual([null, null, null, null]);
+  });
+  it("does not hide unexpected formatting errors", () => {
+    //arrange
+    const format = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(() => {
+      throw new Error("Unexpected formatting failure");
+    });
+    //act
+    expect(() => formatCityDateTime("2024-07-12T05:30", 0, "UTC")).toThrow(
+      "Unexpected formatting failure",
+    );
+    //assert
+    expect(format).toHaveBeenCalledOnce();
+    format.mockRestore();
+  });
+});
 
 describe("formatCityClockTime", () => {
   it("formats city-local clock times with DST-aware timezone names", () => {

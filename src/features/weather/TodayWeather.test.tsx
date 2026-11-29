@@ -278,12 +278,8 @@ describe("TodayWeather", () => {
     });
     expect(currentIconHidden).toBe("true");
     expect(observationTimes).toEqual({
-      city: expect.stringContaining(
-        `${format("America/New_York")} (America/New_York)`,
-      ),
-      user: expect.stringContaining(
-        `${format(userTimezone)} (${userTimezone})`,
-      ),
+      city: expect.stringContaining(format("America/New_York")),
+      user: expect.stringContaining(format(userTimezone)),
     });
     expect(imperialCoordinates).toEqual({
       latitude: "42.36",

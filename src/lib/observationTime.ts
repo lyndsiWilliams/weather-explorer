@@ -3,6 +3,11 @@ interface ObservationTimes {
   userTime: string;
 }
 
+interface CityDateTime {
+  date: string;
+  time: string;
+}
+
 function getObservationInstant(
   localTime: string,
   utcOffsetSeconds: number,
@@ -12,6 +17,38 @@ function getObservationInstant(
     return null;
   }
   return new Date(timestamp);
+}
+
+export function formatCityDateTime(
+  localTime: string,
+  utcOffsetSeconds: number,
+  cityTimezone: string,
+): CityDateTime | null {
+  const instant = getObservationInstant(localTime, utcOffsetSeconds);
+  if (!cityTimezone || !instant) {
+    return null;
+  }
+
+  try {
+    const date = new Intl.DateTimeFormat(undefined, {
+      timeZone: cityTimezone,
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    }).format(instant);
+    const time = new Intl.DateTimeFormat(undefined, {
+      timeZone: cityTimezone,
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
+    }).format(instant);
+    return { date, time };
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 export function formatObservationTimes(
@@ -27,7 +64,7 @@ export function formatObservationTimes(
   }
 
   const format = (timezone: string) =>
-    `${new Intl.DateTimeFormat(undefined, {
+    new Intl.DateTimeFormat(undefined, {
       timeZone: timezone,
       year: "numeric",
       month: "short",
@@ -35,7 +72,7 @@ export function formatObservationTimes(
       hour: "numeric",
       minute: "2-digit",
       timeZoneName: "short",
-    }).format(instant)} (${timezone})`;
+    }).format(instant);
 
   try {
     // Both displays use the same instant, with DST handled by the browser.
@@ -59,12 +96,12 @@ export function formatCityClockTime(
   }
 
   try {
-    return `${new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat(undefined, {
       timeZone: cityTimezone,
       hour: "numeric",
       minute: "2-digit",
       timeZoneName: "short",
-    }).format(instant)} (${cityTimezone})`;
+    }).format(instant);
   } catch (error) {
     if (error instanceof RangeError) {
       return null;

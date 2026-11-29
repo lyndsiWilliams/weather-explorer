@@ -114,7 +114,7 @@ export function WeatherDetails({ forecast, units }: WeatherDetailsProps) {
     {
       field: "time",
       headerName: "Time",
-      minWidth: 250,
+      minWidth: 220,
       filter: "agTextColumnFilter",
       hide: hiddenColumns.includes("time"),
       valueFormatter: (params) => formatTime(params.value),
@@ -234,7 +234,7 @@ export function WeatherDetails({ forecast, units }: WeatherDetailsProps) {
                     defaultColDef={{
                       sortable: true,
                       floatingFilter: true,
-                      minWidth: 145,
+                      minWidth: 125,
                       flex: 1,
                     }}
                     onGridReady={(event) => {

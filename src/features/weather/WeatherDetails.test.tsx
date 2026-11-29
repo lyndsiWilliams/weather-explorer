@@ -155,7 +155,7 @@ describe("WeatherDetails", () => {
       await api.setColumnFilterModel("time", {
         filterType: "text",
         type: "contains",
-        filter: "(UTC)",
+        filter: "UTC",
       });
       api.onFilterChanged();
     });
@@ -207,7 +207,7 @@ describe("WeatherDetails", () => {
       missingTemperature: "Unavailable",
       clearCondition: "Clear sky",
       rainCondition: "Rain",
-      time: expect.stringContaining("(UTC)"),
+      time: expect.stringContaining("UTC"),
     });
     expect(clearButtonTabIndex).toBe("-1");
     expect(clearIconHidden).toBe("true");

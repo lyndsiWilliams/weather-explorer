@@ -45,16 +45,20 @@ const forecast: ForecastResponse = {
   },
 };
 
-function cityTime(instant: string) {
-  return `${new Intl.DateTimeFormat(undefined, {
+function cityDateTime(instant: string) {
+  const date = new Intl.DateTimeFormat(undefined, {
     timeZone: "America/New_York",
     year: "numeric",
     month: "short",
     day: "numeric",
+  }).format(new Date(instant));
+  const time = new Intl.DateTimeFormat(undefined, {
+    timeZone: "America/New_York",
     hour: "numeric",
     minute: "2-digit",
     timeZoneName: "short",
-  }).format(new Date(instant))} (America/New_York)`;
+  }).format(new Date(instant));
+  return { date, time };
 }
 
 describe("HourlyForecast", () => {
@@ -69,23 +73,31 @@ describe("HourlyForecast", () => {
       expect(strip).toHaveAttribute("tabindex", "0");
       const rows = within(strip).getAllByRole("listitem");
       expect(rows).toHaveLength(24);
-      expect(
-        within(rows[0]).getByText(cityTime("2024-11-03T05:00:00Z")),
-      ).toBeVisible();
-      expect(
-        within(rows[1]).getByText(cityTime("2024-11-03T06:00:00Z")),
-      ).toBeVisible();
+      const firstDateTime = cityDateTime("2024-11-03T05:00:00Z");
+      const secondDateTime = cityDateTime("2024-11-03T06:00:00Z");
+      const firstDate = within(rows[0]).getByText(firstDateTime.date);
+      const firstTime = within(rows[0]).getByText(firstDateTime.time);
+      const secondDate = within(rows[1]).getByText(secondDateTime.date);
+      const secondTime = within(rows[1]).getByText(secondDateTime.time);
+      const firstTimestamp = rows[0]?.querySelector("time");
       expect(within(rows[0]).getByText("Unknown conditions")).toBeVisible();
       expect(within(rows[0]).getAllByText("Unavailable")).toHaveLength(2);
       expect(within(rows[1]).getByText("70 °F")).toBeVisible();
       expect(within(rows[1]).getByText("5 mph")).toBeVisible();
       expect(within(rows[1]).getByText("0 %")).toBeVisible();
       expect(
-        screen.queryByText(cityTime("2024-11-03T04:00:00Z")),
+        screen.queryByText(cityDateTime("2024-11-03T04:00:00Z").time),
       ).not.toBeInTheDocument();
       expect(
-        screen.queryByText(cityTime("2024-11-04T05:00:00Z")),
+        screen.queryByText(cityDateTime("2024-11-04T05:00:00Z").time),
       ).not.toBeInTheDocument();
+      expect(firstDate).toHaveClass("block", "whitespace-nowrap");
+      expect(firstTime).toHaveClass("block", "whitespace-nowrap");
+      expect(secondDate).toHaveClass("block", "whitespace-nowrap");
+      expect(secondTime).toHaveClass("block", "whitespace-nowrap");
+      expect(firstTimestamp?.children[0]).toHaveTextContent(firstDateTime.time);
+      expect(firstTimestamp?.children[1]).toHaveTextContent(firstDateTime.date);
+      expect(firstTime).not.toHaveTextContent(secondTime.textContent ?? "");
     });
 
     it("shows the chosen metric units and reports an invalid timezone", () => {
