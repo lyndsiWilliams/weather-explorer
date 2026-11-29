@@ -7,6 +7,8 @@ or custom date ranges. Filter the community data grid to update the temperature
 and precipitation charts, or select a chart date to filter the grid.
 
 Unit preferences use Zustand for shared state and are saved in the browser's local storage.
+Save up to ten cities in this browser for quick access; selecting one updates
+the shareable URL. Saved cities stay on this device.
 The selected city, weather tab, and units are stored in the URL, so you can share
 a link or return to it later. Link units take precedence over the saved preference
 without changing it; choosing units yourself updates the saved preference.

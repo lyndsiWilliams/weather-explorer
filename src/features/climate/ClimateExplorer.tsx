@@ -18,13 +18,12 @@ import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { fetchArchive, OpenMeteoApiError } from "../../api/openMeteo";
 import type { GeocodingResult, WeatherUnits } from "../../api/types";
 import { retryDelay, shouldRetryRequest } from "../../api/queryRetry";
+import { areSameCity, getCityLabel } from "../../lib/city";
 import { CitySearch } from "../search/CitySearch";
 import { formatWeatherValue } from "../weather/formatWeatherValue";
 import {
-  areSameCity,
   CLIMATE_MIN_DATE,
   getClimateDatePickerBounds,
-  getCityLabel,
   getClimateDateRange,
   getClimateUnits,
   getYesterdayDate,

@@ -7,16 +7,13 @@ import {
   type KeyboardEvent,
 } from "react";
 import type { GeocodingResult } from "../../api/types";
+import { getCityLabel } from "../../lib/city";
 import { citySearchReducer, initialState } from "./citySearchReducer";
 import { useCitySearch } from "./useCitySearch";
 
 interface CitySearchProps {
   onSelect: (city: GeocodingResult) => void;
   selectedCity?: GeocodingResult | null;
-}
-
-function getCityLabel(city: GeocodingResult): string {
-  return [city.name, city.admin1, city.country].filter(Boolean).join(", ");
 }
 
 export function CitySearch({ onSelect, selectedCity }: CitySearchProps) {

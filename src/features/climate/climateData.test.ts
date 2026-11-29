@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ArchiveResponse, GeocodingResult } from "../../api/types";
+import { areSameCity, getCityLabel } from "../../lib/city";
 import { unitSystems } from "../settings/unitSettingsStore";
 import {
-  areSameCity,
   getClimateDatePickerBounds,
-  getCityLabel,
   getCompactCityLabel,
   getClimateDateRange,
   getClimateUnits,

@@ -86,10 +86,6 @@ const US_STATE_ABBREVIATIONS = new Map([
   ["Wyoming", "WY"],
 ]);
 
-export function getCityLabel(city: GeocodingResult): string {
-  return [city.name, city.admin1, city.country].filter(Boolean).join(", ");
-}
-
 export function getCompactCityLabel(city: GeocodingResult): string {
   const countryCode = city.country_code?.toUpperCase();
   const isUnitedStates =
@@ -107,16 +103,6 @@ export function getCompactCityLabel(city: GeocodingResult): string {
         : city.country;
 
   return [city.name, region, country].filter(Boolean).join(", ");
-}
-
-export function areSameCity(
-  first: GeocodingResult,
-  second: GeocodingResult,
-): boolean {
-  return (
-    first.id === second.id ||
-    (first.latitude === second.latitude && first.longitude === second.longitude)
-  );
 }
 
 export function getYesterdayDate(now = new Date()): string {
@@ -137,6 +123,7 @@ function isValidDate(value: string): boolean {
   }
 
   const date = new Date(`${value}T00:00:00Z`);
+  // Round-trip the date to reject normalized values such as February 30.
   return (
     !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
   );
@@ -178,6 +165,7 @@ export function getClimateDatePickerBounds(
     hasValidStartDate && range.startDate > CLIMATE_MIN_DATE
       ? range.startDate
       : CLIMATE_MIN_DATE;
+  // Each picker also limits the range to 20 years from the other date.
   const earliestStartDate = hasValidEndDate
     ? shiftDateByYears(endDate, -20)
     : CLIMATE_MIN_DATE;

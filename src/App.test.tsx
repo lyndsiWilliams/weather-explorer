@@ -13,6 +13,57 @@ describe("App", () => {
     useUnitSettings.setState({ unitSystem: "imperial", storageError: null });
   });
   describe("successful navigation", () => {
+    it("opens a saved city using the existing shareable navigation", () => {
+      // arrange
+      localStorage.setItem(
+        "weather-explorer-saved-cities",
+        JSON.stringify([
+          {
+            id: 2,
+            name: "London",
+            latitude: 51.5,
+            longitude: -0.12,
+            country: "United Kingdom",
+            country_code: "GB",
+          },
+        ]),
+      );
+      window.history.replaceState(
+        null,
+        "",
+        "/?tab=forecast&units=metric#weather",
+      );
+      server.use(
+        http.get("https://api.open-meteo.com/v1/forecast", () =>
+          HttpResponse.json({
+            timezone: "UTC",
+            utc_offset_seconds: 0,
+            current: {},
+            hourly: { time: [] },
+            daily: { time: [] },
+          }),
+        ),
+      );
+      render(<App />, { wrapper: createQueryWrapper() });
+
+      // act
+      fireEvent.click(screen.getByText("Show saved cities"));
+      fireEvent.click(
+        screen.getByRole("button", { name: "London, United Kingdom" }),
+      );
+      const url = new URL(window.location.href);
+
+      // assert
+      expect(url.searchParams.get("city")).toBe("London");
+      expect(url.searchParams.get("countryCode")).toBe("GB");
+      expect(url.searchParams.get("tab")).toBe("forecast");
+      expect(url.searchParams.get("units")).toBe("metric");
+      expect(url.hash).toBe("#weather");
+      expect(screen.getByRole("combobox", { name: "Search city" })).toHaveValue(
+        "London, United Kingdom",
+      );
+    });
+
     it("renders the dashboard heading and city search", () => {
       // arrange & act
       render(<App />, { wrapper: createQueryWrapper() });

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { GeocodingResult } from "./api/types";
 import { CitySearch } from "./features/search/CitySearch";
+import { SavedCities } from "./features/search/SavedCities";
+import { useSavedCities } from "./features/search/useSavedCities";
 import { readCityFromUrl, urlWithCity } from "./features/search/cityUrl";
 import { UnitSettings } from "./features/settings/UnitSettings";
 import {
@@ -26,6 +28,7 @@ function App() {
   );
   const [view, setView] = useState(initialView);
   const [urlError, setUrlError] = useState<string | null>(null);
+  const savedCities = useSavedCities();
 
   useEffect(() => {
     if (initialView.error) return;
@@ -111,6 +114,11 @@ function App() {
             <CitySearch onSelect={selectCity} selectedCity={location.city} />
           </div>
         </header>
+        <SavedCities
+          selectedCity={location.city}
+          onSelect={selectCity}
+          {...savedCities}
+        />
         <UnitSettings
           unitSystem={view.units}
           onUnitSystemChange={changeUnits}
