@@ -176,6 +176,11 @@ describe("TodayWeather", () => {
     expect(screen.getByText("5 mph")).toBeInTheDocument();
     expect(screen.getByText("0.1 in")).toBeInTheDocument();
     expect(screen.getByText("Clear sky")).toBeInTheDocument();
+    expect(
+      screen
+        .getByRole("region", { name: /current weather/i })
+        .querySelector("svg"),
+    ).toHaveAttribute("aria-hidden", "true");
     const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const observed = new Date("2024-07-12T12:00:00Z");
     const format = (timeZone: string) =>
@@ -361,12 +366,10 @@ describe("TodayWeather", () => {
       { wrapper: createQueryWrapper() },
     );
 
-    fireEvent.click(await screen.findByText("Show hourly forecast"));
-    expect(screen.getByText("75 °F")).toBeVisible();
+    expect(await screen.findByText("75 °F")).toBeVisible();
     expect(requestCount).toBe(1);
     fireEvent.click(screen.getByRole("radio", { name: /metric/i }));
-    fireEvent.click(await screen.findByText("Show hourly forecast"));
-    expect(screen.getByText("24 °C")).toBeVisible();
+    expect(await screen.findByText("24 °C")).toBeVisible();
     expect(requestCount).toBe(2);
   });
   it("shows a request error and lets the user retry", async () => {

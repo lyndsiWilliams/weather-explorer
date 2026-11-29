@@ -1,6 +1,6 @@
 # Weather Explorer
 
-Weather Explorer is a frontend-only weather dashboard built with React, TypeScript, and Vite. Search for a city to see current weather, hourly and daily forecasts with sunrise and sunset times, the past 30 days of historical forecast data, and an hourly details grid; climate views are planned.
+Weather Explorer is a frontend-only weather dashboard built with React, TypeScript, and Vite. Search for a city to see current weather with a condition icon, a scrollable hourly forecast, daily forecasts with sunrise and sunset times, the past 30 days of historical forecast data, and an hourly details grid; climate views are planned.
 
 Unit preferences use Zustand for shared state and are saved in the browser's local storage.
 The selected city, weather tab, and units are stored in the URL, so you can share
@@ -8,6 +8,7 @@ a link or return to it later. Link units take precedence over the saved preferen
 without changing it; choosing units yourself updates the saved preference.
 After selecting a city, use the weather tabs to switch views. Arrow keys, Home,
 and End move between tabs; Climate Explorer is coming in a later update.
+In condition columns, hover, focus, or tap an icon to reveal its description.
 
 ## Running locally
 
@@ -35,3 +36,7 @@ branch, function, and line coverage. Test files and test-support code are exclud
 ## Attribution
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/).
+Weather icons by [Lucide](https://lucide.dev/); see the
+[Lucide and Feather license notices](./public/lucide-license.txt).
+Condition tooltips use [Floating UI](https://floating-ui.com/); see its
+[license notice](./public/floating-ui-license.txt).

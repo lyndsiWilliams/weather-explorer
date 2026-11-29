@@ -56,7 +56,11 @@ describe("DailyForecast", () => {
 
       expect(screen.queryByText("2024-07-11")).not.toBeInTheDocument();
       const today = screen.getByRole("row", { name: /2024-07-12/ });
-      expect(within(today).getByText("Rain")).toBeInTheDocument();
+      expect(within(today).getByRole("button", { name: "Rain" })).toBeVisible();
+      expect(today.querySelector(".lucide-cloud-rain")).toHaveAttribute(
+        "aria-hidden",
+        "true",
+      );
       expect(within(today).getByText("75 °F")).toBeInTheDocument();
       expect(within(today).getByText("60 °F")).toBeInTheDocument();
       expect(within(today).getByText("80 %")).toBeInTheDocument();
@@ -69,8 +73,12 @@ describe("DailyForecast", () => {
 
       const tomorrow = screen.getByRole("row", { name: /2024-07-13/ });
       expect(
-        within(tomorrow).getByText("Unknown conditions"),
+        within(tomorrow).getByRole("button", { name: "Unknown conditions" }),
       ).toBeInTheDocument();
+      expect(tomorrow.querySelector(".lucide-circle-help")).toHaveAttribute(
+        "aria-hidden",
+        "true",
+      );
       expect(within(tomorrow).getByText("0 °F")).toBeInTheDocument();
       expect(
         within(tomorrow).getByText(

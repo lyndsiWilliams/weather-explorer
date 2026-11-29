@@ -51,7 +51,17 @@ describe("PastWeather", () => {
       expect(rows[2]).toHaveTextContent("2024-07-10");
       expect(screen.queryByText("2024-07-12")).not.toBeInTheDocument();
       expect(screen.queryByText("2024-07-13")).not.toBeInTheDocument();
-      expect(within(rows[1]).getByText("Unknown conditions")).toBeVisible();
+      expect(
+        within(rows[1]).getByRole("button", { name: "Unknown conditions" }),
+      ).toBeVisible();
+      expect(rows[1].querySelector(".lucide-circle-help")).toHaveAttribute(
+        "aria-hidden",
+        "true",
+      );
+      expect(rows[2].querySelector(".lucide-circle")).toHaveAttribute(
+        "aria-hidden",
+        "true",
+      );
       expect(within(rows[1]).getByText("0 °F")).toBeVisible();
       expect(within(rows[1]).getAllByText("Unavailable")).toHaveLength(2);
       expect(within(rows[2]).getByText("0.1 in")).toBeVisible();

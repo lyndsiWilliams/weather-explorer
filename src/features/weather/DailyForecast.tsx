@@ -1,8 +1,8 @@
 import type { ForecastResponse, TemperatureUnit } from "../../api/types";
-import { getWeatherCondition } from "../../api/weatherCodes";
 import { formatCityClockTime } from "../../lib/observationTime";
 import { toDailyRows } from "../../lib/transform";
 import { formatWeatherValue } from "./formatWeatherValue";
+import { WeatherConditionIcon } from "./WeatherIcon";
 
 interface DailyForecastProps {
   forecast: ForecastResponse;
@@ -38,7 +38,7 @@ export function DailyForecast({
                 <th scope="col" className="px-2 py-2">
                   Date
                 </th>
-                <th scope="col" className="px-2 py-2">
+                <th scope="col" className="px-2 py-2 text-center">
                   Conditions
                 </th>
                 <th scope="col" className="px-2 py-2">
@@ -76,8 +76,8 @@ export function DailyForecast({
                     <th scope="row" className="px-2 py-2 font-medium">
                       <time dateTime={day.time}>{day.time}</time>
                     </th>
-                    <td className="px-2 py-2">
-                      {getWeatherCondition(day.weatherCode).label}
+                    <td className="px-2 py-2 text-center">
+                      <WeatherConditionIcon code={day.weatherCode} />
                     </td>
                     <td className="px-2 py-2">
                       {formatWeatherValue(

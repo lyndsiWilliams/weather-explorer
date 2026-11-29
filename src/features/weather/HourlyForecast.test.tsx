@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ForecastResponse } from "../../api/types";
 import { unitSystems } from "../settings/unitSettingsStore";
@@ -63,21 +63,21 @@ describe("HourlyForecast", () => {
       render(
         <HourlyForecast forecast={forecast} units={unitSystems.imperial} />,
       );
-      fireEvent.click(screen.getByText("Show hourly forecast"));
-
-      const rows = screen.getAllByRole("row");
-      expect(rows).toHaveLength(25);
+      const strip = screen.getByRole("region", { name: "Hourly forecast" });
+      expect(strip).toHaveAttribute("tabindex", "0");
+      const rows = within(strip).getAllByRole("listitem");
+      expect(rows).toHaveLength(24);
       expect(
-        within(rows[1]).getByText(cityTime("2024-11-03T05:00:00Z")),
+        within(rows[0]).getByText(cityTime("2024-11-03T05:00:00Z")),
       ).toBeVisible();
       expect(
-        within(rows[2]).getByText(cityTime("2024-11-03T06:00:00Z")),
+        within(rows[1]).getByText(cityTime("2024-11-03T06:00:00Z")),
       ).toBeVisible();
-      expect(within(rows[1]).getByText("Unknown conditions")).toBeVisible();
-      expect(within(rows[1]).getAllByText("Unavailable")).toHaveLength(2);
-      expect(within(rows[2]).getByText("70 °F")).toBeVisible();
-      expect(within(rows[2]).getByText("5 mph")).toBeVisible();
-      expect(within(rows[2]).getByText("0 %")).toBeVisible();
+      expect(within(rows[0]).getByText("Unknown conditions")).toBeVisible();
+      expect(within(rows[0]).getAllByText("Unavailable")).toHaveLength(2);
+      expect(within(rows[1]).getByText("70 °F")).toBeVisible();
+      expect(within(rows[1]).getByText("5 mph")).toBeVisible();
+      expect(within(rows[1]).getByText("0 %")).toBeVisible();
       expect(
         screen.queryByText(cityTime("2024-11-03T04:00:00Z")),
       ).not.toBeInTheDocument();
@@ -93,7 +93,6 @@ describe("HourlyForecast", () => {
           units={unitSystems.metric}
         />,
       );
-      fireEvent.click(screen.getByText("Show hourly forecast"));
       expect(screen.getAllByText("Time unavailable")).toHaveLength(24);
       expect(screen.getAllByText("70 °C")).toHaveLength(23);
       expect(screen.getAllByText("5 km/h")).toHaveLength(24);

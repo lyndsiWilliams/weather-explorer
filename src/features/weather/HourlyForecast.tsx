@@ -34,75 +34,70 @@ export function HourlyForecast({ forecast, units }: HourlyForecastProps) {
       {hours.length === 0 ? (
         <p className="mt-3 text-slate-600">No hourly forecast available.</p>
       ) : (
-        <details className="mt-4">
-          <summary className="cursor-pointer font-medium text-sky-800 focus-visible:outline-2 focus-visible:outline-sky-700">
-            Show hourly forecast
-          </summary>
+        <>
+          <p className="mt-3 text-sm text-slate-600">
+            Scroll horizontally to see more hours.
+          </p>
           <div
-            aria-label="Hourly forecast table"
-            className="mt-3 overflow-x-auto"
+            aria-label="Hourly forecast"
+            className="mt-3 overflow-x-auto rounded-md focus-visible:outline-2 focus-visible:outline-sky-700"
             role="region"
             tabIndex={0}
           >
-            <table className="w-full min-w-[42rem] text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-600">
-                  <th scope="col" className="px-2 py-2">
-                    Time
-                  </th>
-                  <th scope="col" className="px-2 py-2">
-                    Conditions
-                  </th>
-                  <th scope="col" className="px-2 py-2">
-                    Temperature
-                  </th>
-                  <th scope="col" className="px-2 py-2">
-                    Humidity
-                  </th>
-                  <th scope="col" className="px-2 py-2">
-                    Wind speed
-                  </th>
-                  <th scope="col" className="px-2 py-2">
-                    Precipitation chance
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {hours.map((hour) => {
-                  // Convert the API's fixed-offset timestamp to the city's DST-aware time.
-                  const cityTime = formatObservationTimes(
-                    hour.time,
-                    forecast.utc_offset_seconds,
-                    forecast.timezone,
-                    forecast.timezone,
-                  )?.cityTime;
-                  return (
-                    <tr className="border-b border-slate-100" key={hour.time}>
-                      <th scope="row" className="px-2 py-2 font-medium">
-                        {cityTime ?? "Time unavailable"}
-                      </th>
-                      <td className="px-2 py-2">
-                        {getWeatherCondition(hour.weatherCode).label}
-                      </td>
-                      <td className="px-2 py-2">
-                        {formatWeatherValue(hour.temperature, temperatureUnit)}
-                      </td>
-                      <td className="px-2 py-2">
-                        {formatWeatherValue(hour.humidity, "%")}
-                      </td>
-                      <td className="px-2 py-2">
-                        {formatWeatherValue(hour.windSpeed, windUnit)}
-                      </td>
-                      <td className="px-2 py-2">
-                        {formatWeatherValue(hour.precipitationProbability, "%")}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <ul className="flex w-max gap-3 pb-3" role="list">
+              {hours.map((hour) => {
+                // Convert the API's fixed-offset timestamp to the city's DST-aware time.
+                const cityTime = formatObservationTimes(
+                  hour.time,
+                  forecast.utc_offset_seconds,
+                  forecast.timezone,
+                  forecast.timezone,
+                )?.cityTime;
+                return (
+                  <li
+                    className="w-48 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm"
+                    key={hour.time}
+                  >
+                    <p className="font-medium">
+                      {cityTime ?? "Time unavailable"}
+                    </p>
+                    <p className="mt-2 text-slate-600">
+                      {getWeatherCondition(hour.weatherCode).label}
+                    </p>
+                    <dl className="mt-3 space-y-1">
+                      <div>
+                        <dt className="text-slate-600">Temperature</dt>
+                        <dd className="font-semibold">
+                          {formatWeatherValue(
+                            hour.temperature,
+                            temperatureUnit,
+                          )}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-600">Humidity</dt>
+                        <dd>{formatWeatherValue(hour.humidity, "%")}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-600">Wind speed</dt>
+                        <dd>{formatWeatherValue(hour.windSpeed, windUnit)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-600">Precipitation chance</dt>
+                        <dd>
+                          {formatWeatherValue(
+                            hour.precipitationProbability,
+                            "%",
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-        </details>
+        </>
       )}
     </section>
   );

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   CellApiModule,
+  CellStyleModule,
   ClientSideRowModelApiModule,
   ClientSideRowModelModule,
   ColumnApiModule,
@@ -9,14 +10,20 @@ import {
   RowApiModule,
   TextFilterModule,
   type ColDef,
+  type ICellRendererParams,
   type ValueFormatterParams,
 } from "ag-grid-community";
 import { AgGridProvider, AgGridReact } from "ag-grid-react";
-import type { ForecastResponse, WeatherUnits } from "../../api/types";
+import type {
+  ForecastResponse,
+  NullableNumber,
+  WeatherUnits,
+} from "../../api/types";
 import { getWeatherCondition } from "../../api/weatherCodes";
 import { formatObservationTimes } from "../../lib/observationTime";
 import { toHourlyRows } from "../../lib/transform";
 import { formatWeatherValue } from "./formatWeatherValue";
+import { WeatherConditionIcon } from "./WeatherIcon";
 
 interface WeatherDetailsProps {
   forecast: ForecastResponse;
@@ -26,19 +33,21 @@ interface WeatherDetailsProps {
 interface DetailsRow {
   time: string;
   period: string;
-  temperature: number | null;
-  humidity: number | null;
-  precipitation: number | null;
-  windSpeed: number | null;
+  temperature: NullableNumber;
+  humidity: NullableNumber;
+  precipitation: NullableNumber;
+  windSpeed: NullableNumber;
   condition: string;
+  weatherCode: NullableNumber;
 }
 
-type ColumnKey = keyof DetailsRow;
+type ColumnKey = Exclude<keyof DetailsRow, "weatherCode">;
 const modules = [
   ClientSideRowModelModule,
   TextFilterModule,
   NumberFilterModule,
   CellApiModule,
+  CellStyleModule,
   ColumnApiModule,
   RenderApiModule,
   RowApiModule,
@@ -53,6 +62,13 @@ const columns: { key: ColumnKey; label: string }[] = [
   { key: "windSpeed", label: "Wind speed" },
   { key: "condition", label: "Conditions" },
 ];
+
+function ConditionCell({
+  data,
+  value,
+}: ICellRendererParams<DetailsRow, string>) {
+  return data ? <WeatherConditionIcon code={data.weatherCode} inGrid /> : value;
+}
 
 export function WeatherDetails({ forecast, units }: WeatherDetailsProps) {
   const [open, setOpen] = useState(false);
@@ -70,6 +86,7 @@ export function WeatherDetails({ forecast, units }: WeatherDetailsProps) {
         precipitation: hour.precipitation,
         windSpeed: hour.windSpeed,
         condition: getWeatherCondition(hour.weatherCode).label,
+        weatherCode: hour.weatherCode,
       })),
     [hourly, currentTime],
   );
@@ -88,8 +105,9 @@ export function WeatherDetails({ forecast, units }: WeatherDetailsProps) {
     field,
     headerName,
     filter: "agNumberColumnFilter",
-    valueFormatter: (params: ValueFormatterParams<DetailsRow, number | null>) =>
-      formatWeatherValue(params.value ?? null, unit),
+    valueFormatter: (
+      params: ValueFormatterParams<DetailsRow, NullableNumber>,
+    ) => formatWeatherValue(params.value ?? null, unit),
     hide: hiddenColumns.includes(field),
   });
   const columnDefs: ColDef<DetailsRow>[] = [
@@ -128,6 +146,23 @@ export function WeatherDetails({ forecast, units }: WeatherDetailsProps) {
       field: "condition",
       headerName: "Conditions",
       filter: "agTextColumnFilter",
+      cellRenderer: ConditionCell,
+      cellStyle: { textAlign: "center" },
+      headerClass: "[&_.ag-header-cell-label]:justify-center",
+      suppressKeyboardEvent: ({ event }) => {
+        if (
+          event.key !== "Enter" ||
+          !(event.target instanceof HTMLElement) ||
+          event.target.getAttribute("role") !== "gridcell"
+        ) {
+          return false;
+        }
+        const button = event.target.querySelector("button");
+        if (!button) return false;
+        event.preventDefault();
+        button.focus();
+        return true;
+      },
       hide: hiddenColumns.includes("condition"),
     },
   ];
@@ -186,8 +221,8 @@ export function WeatherDetails({ forecast, units }: WeatherDetailsProps) {
                 ))}
               </fieldset>
               <p className="mt-3 text-sm text-slate-600">
-                Sort by selecting a column heading. Use the filters below the
-                headings to narrow the results.
+                Sort or filter columns. Hover, tap, or press Enter on a
+                condition for details.
               </p>
               <div className="mt-3 h-[30rem] w-full">
                 <AgGridProvider modules={modules}>

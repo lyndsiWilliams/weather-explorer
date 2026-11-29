@@ -10,6 +10,7 @@ import { DailyForecast } from "./DailyForecast";
 import { formatWeatherValue } from "./formatWeatherValue";
 import { HourlyForecast } from "./HourlyForecast";
 import { PastWeather } from "./PastWeather";
+import { WeatherIcon } from "./WeatherIcon";
 import { weatherTabs, type WeatherTab } from "./weatherView";
 
 // Keep the grid library out of the initial dashboard bundle.
@@ -159,9 +160,15 @@ export function TodayWeather({
                   >
                     Current weather in {cityLabel}
                   </h2>
-                  <p className="mt-3 text-slate-600">
-                    {getWeatherCondition(data.current.weather_code).label}
-                  </p>
+                  <div className="mt-3 flex items-center gap-3 text-slate-600">
+                    <p>
+                      {getWeatherCondition(data.current.weather_code).label}
+                    </p>
+                    <WeatherIcon
+                      icon={getWeatherCondition(data.current.weather_code).icon}
+                      isDay={data.current.is_day}
+                    />
+                  </div>
                   <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
                     <div>
                       <dt className="text-sm text-slate-600">Temperature</dt>
