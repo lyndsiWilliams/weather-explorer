@@ -26,6 +26,7 @@ export function readWeatherView(url: URL, savedUnits: UnitSystem): WeatherView {
     units.length > 1 ||
     (units.length === 1 && unit !== "imperial" && unit !== "metric");
 
+  // Keep valid settings from the link even if a different setting is invalid.
   return {
     tab: tab && !invalidTab ? tab : "today",
     units:

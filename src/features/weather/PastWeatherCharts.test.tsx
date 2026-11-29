@@ -70,6 +70,30 @@ function getAxisLabelFormatter(option: EChartsOption) {
 }
 
 describe("PastWeatherCharts", () => {
+  it("labels synthetic data in the maximized chart", () => {
+    // arrange
+    render(
+      <PastWeatherCharts
+        days={days}
+        temperatureUnit="fahrenheit"
+        precipitationUnit="inch"
+        isSynthetic
+      />,
+    );
+
+    // act
+    fireEvent.click(
+      screen.getByRole("button", { name: "Maximize Daily temperatures" }),
+    );
+
+    // assert
+    expect(
+      within(screen.getByRole("dialog")).getByText(
+        "Synthetic demo data, not actual weather.",
+      ),
+    ).toBeVisible();
+  });
+
   it("builds temperature and precipitation series with selected units", () => {
     // arrange
     const imperial = createPastWeatherChartOptions(days, "fahrenheit", "inch");

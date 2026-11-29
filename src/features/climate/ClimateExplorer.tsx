@@ -15,9 +15,18 @@ import {
 } from "ag-grid-community";
 import { AgGridProvider, AgGridReact } from "ag-grid-react";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
-import { fetchArchive, OpenMeteoApiError } from "../../api/openMeteo";
-import type { GeocodingResult, WeatherUnits } from "../../api/types";
+import {
+  createArchiveLoader,
+  type WeatherResult,
+} from "../../api/cachedWeather";
+import { OpenMeteoApiError } from "../../api/openMeteo";
+import type {
+  ArchiveResponse,
+  GeocodingResult,
+  WeatherUnits,
+} from "../../api/types";
 import { retryDelay, shouldRetryRequest } from "../../api/queryRetry";
+import { RateLimitNotice } from "../../components/RateLimitNotice";
 import { areSameCity, getCityLabel } from "../../lib/city";
 import { CitySearch } from "../search/CitySearch";
 import { formatWeatherValue } from "../weather/formatWeatherValue";
@@ -60,11 +69,13 @@ interface ClimateExplorerProps {
   city: GeocodingResult;
   units: WeatherUnits;
   savedCities: GeocodingResult[];
+  isActive: boolean;
 }
 
 interface ClimateQueryData {
   rows: ClimateRow[];
   processingTimeMs: number;
+  result: WeatherResult<ArchiveResponse>;
 }
 
 function combineClimateQueries(
@@ -72,8 +83,21 @@ function combineClimateQueries(
 ) {
   return {
     queries,
-    rows: queries.flatMap((query) => query.data?.rows ?? []),
   };
+}
+
+function prepareClimateData(
+  city: GeocodingResult,
+  result: WeatherResult<ArchiveResponse>,
+): ClimateQueryData {
+  const startedAt = performance.now();
+  const rows = toClimateRows(city, result.data);
+  if (result.source === "synthetic") {
+    rows.forEach((row) => {
+      row.cityName += " (Synthetic demo)";
+    });
+  }
+  return { rows, processingTimeMs: performance.now() - startedAt, result };
 }
 
 const numberColumn = (
@@ -91,6 +115,7 @@ export function ClimateExplorer({
   city,
   units,
   savedCities,
+  isActive,
 }: ClimateExplorerProps) {
   const [additionalCities, setAdditionalCities] = useState<GeocodingResult[]>(
     [],
@@ -101,6 +126,8 @@ export function ClimateExplorer({
   const [dateRange, setDateRange] = useState<ClimateDateRange>(() =>
     getClimateDateRange("1"),
   );
+  // Keep edits separate from the range used for requests until Apply is pressed.
+  const [appliedDateRange, setAppliedDateRange] = useState(dateRange);
   const [quickFilter, setQuickFilter] = useState("");
   const [filteredRows, setFilteredRows] = useState<ClimateRow[] | null>(null);
   const [chartDate, setChartDate] = useState<string | null>(null);
@@ -123,39 +150,58 @@ export function ClimateExplorer({
     (savedCity) =>
       !cities.some((comparedCity) => areSameCity(comparedCity, savedCity)),
   );
-  const { queries, rows } = useQueries({
-    queries: cities.map((comparisonCity) => ({
+  const loaders = useMemo(
+    () =>
+      cities.map((comparisonCity) =>
+        createArchiveLoader({
+          latitude: comparisonCity.latitude,
+          longitude: comparisonCity.longitude,
+          startDate: appliedDateRange.startDate,
+          endDate: appliedDateRange.endDate,
+          units,
+        }),
+      ),
+    [cities, appliedDateRange, units],
+  );
+  const { queries } = useQueries({
+    queries: cities.map((comparisonCity, index) => ({
       queryKey: [
         "climate-archive",
         comparisonCity.id,
         comparisonCity.latitude,
         comparisonCity.longitude,
-        dateRange.startDate,
-        dateRange.endDate,
+        appliedDateRange.startDate,
+        appliedDateRange.endDate,
         units,
       ],
       queryFn: async ({ signal }): Promise<ClimateQueryData> => {
-        const archive = await fetchArchive(
-          {
-            latitude: comparisonCity.latitude,
-            longitude: comparisonCity.longitude,
-            startDate: dateRange.startDate,
-            endDate: dateRange.endDate,
-            units,
-          },
-          signal,
-        );
-        const startedAt = performance.now();
-        const rows = toClimateRows(comparisonCity, archive);
-        return { rows, processingTimeMs: performance.now() - startedAt };
+        const result = await loaders[index].load(signal);
+        return prepareClimateData(comparisonCity, result);
       },
-      enabled: rangeError === null,
+      // Avoid background archive requests while the Climate Explorer is hidden.
+      enabled: isActive,
       staleTime: ARCHIVE_STALE_TIME_MS,
       retry: shouldRetryRequest,
       retryDelay,
     })),
     combine: combineClimateQueries,
   });
+  const queryData = useMemo(
+    () =>
+      queries.map(
+        (query, index) =>
+          query.data ??
+          (query.isError
+            ? prepareClimateData(cities[index], loaders[index].fallback())
+            : undefined),
+      ),
+    [queries, cities, loaders],
+  );
+  const rows = useMemo(
+    () => queryData.flatMap((data) => data?.rows ?? []),
+    [queryData],
+  );
+  // Until the grid reports its filtered rows, show all available rows.
   const chartRows = useMemo(
     () =>
       (filteredRows ?? rows).filter(
@@ -166,8 +212,8 @@ export function ClimateExplorer({
   const errors = queries.filter((query) => query.isError);
   const totalRows = rows.length;
   const visibleRowCount = filteredRows?.length ?? totalRows;
-  const processingTimeMs = queries.reduce(
-    (total, query) => total + (query.data?.processingTimeMs ?? 0),
+  const processingTimeMs = queryData.reduce(
+    (total, data) => total + (data?.processingTimeMs ?? 0),
     0,
   );
   const { temperature, precipitation } = getClimateUnits(units);
@@ -199,6 +245,7 @@ export function ClimateExplorer({
     api.forEachNodeAfterFilter((node) => filteredNodes.push(node));
     const visibleRows = getVisibleClimateRows(filteredNodes);
     setFilteredRows((previous) => {
+      // Grid events can repeat without changing rows; retain state in that case.
       if (
         previous !== null &&
         previous.length === visibleRows.length &&
@@ -440,6 +487,22 @@ export function ClimateExplorer({
               {latestDate}. Custom ranges can span up to 20 years.
             </p>
           )}
+          <button
+            className="mt-3 cursor-pointer rounded border border-sky-700 px-3 py-1 text-sm font-medium text-sky-800 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={
+              rangeError !== null ||
+              (dateRange.startDate === appliedDateRange.startDate &&
+                dateRange.endDate === appliedDateRange.endDate)
+            }
+            onClick={() => setAppliedDateRange(dateRange)}
+            type="button"
+          >
+            Apply date range
+          </button>
+          <p className="mt-2 text-sm text-slate-600">
+            Showing data from {appliedDateRange.startDate} through{" "}
+            {appliedDateRange.endDate}.
+          </p>
         </section>
       </div>
 
@@ -450,43 +513,67 @@ export function ClimateExplorer({
         >
           Archive requests
         </h3>
-        <ul aria-label="Archive request status" className="mt-2 space-y-2">
+        <ul
+          aria-label="Archive request status"
+          className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        >
           {cities.map((comparisonCity, index) => {
             const query = queries[index];
+            const data = queryData[index];
             return (
               <li
-                className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                className="min-w-0 rounded-md bg-slate-50 p-3 text-sm"
                 key={`${comparisonCity.id}-${comparisonCity.latitude}-${comparisonCity.longitude}`}
               >
-                <span>{getCityLabel(comparisonCity)}</span>
-                {rangeError ? (
-                  <span className="text-slate-600">
-                    Waiting for a valid date range.
-                  </span>
-                ) : query.status === "pending" ? (
-                  <span role="status">Loading archive data...</span>
-                ) : query.status === "error" ? (
-                  <span className="flex items-center gap-2">
-                    <span className="text-red-700" role="alert">
-                      {query.error instanceof OpenMeteoApiError &&
-                      query.error.status === 429
-                        ? query.error.message
-                        : "Historical data could not be loaded."}
-                    </span>
-                    <button
-                      className="cursor-pointer rounded px-2 py-1 font-medium text-sky-800 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-700"
-                      onClick={() => {
-                        void query.refetch();
-                      }}
-                      type="button"
-                    >
-                      Retry
-                    </button>
-                  </span>
+                <p className="font-medium text-slate-900">
+                  {getCityLabel(comparisonCity)}
+                </p>
+                {query.status === "pending" ? (
+                  <p className="mt-1 text-slate-600" role="status">
+                    Loading archive data...
+                  </p>
                 ) : (
-                  <span>
-                    {query.data.rows.length.toLocaleString()} daily records
-                  </span>
+                  <>
+                    <p className="mt-1 text-slate-600">
+                      {data?.rows.length.toLocaleString()} records
+                      {" · "}
+                      {data?.result.source === "synthetic"
+                        ? "Synthetic demo, not actual weather (UTC)"
+                        : data?.result.source === "cache"
+                          ? `Cached Open-Meteo data saved ${new Date(data.result.savedAt!).toLocaleString()}${query.isError ? " (possibly outdated)" : ""}`
+                          : "Open-Meteo"}
+                    </p>
+                    {data?.result.warning && (
+                      <p className="mt-1 text-slate-600">
+                        {data.result.warning}
+                      </p>
+                    )}
+                    {query.isError && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
+                        {query.error instanceof OpenMeteoApiError &&
+                        query.error.status === 429 ? (
+                          <RateLimitNotice
+                            label={`Historical rate limit details for ${getCityLabel(comparisonCity)}`}
+                            message={query.error.message}
+                          />
+                        ) : (
+                          <span className="text-red-700" role="alert">
+                            Historical data could not be loaded.
+                          </span>
+                        )}
+                        <button
+                          aria-label={`Retry archive for ${getCityLabel(comparisonCity)}`}
+                          className="cursor-pointer rounded px-2 py-1 font-medium text-sky-800 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-700"
+                          onClick={() => {
+                            void query.refetch();
+                          }}
+                          type="button"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    )}
+                  </>
                 )}
               </li>
             );
@@ -494,14 +581,7 @@ export function ClimateExplorer({
         </ul>
       </section>
 
-      {errors.length > 0 && totalRows > 0 && (
-        <p className="mt-3 text-sm text-amber-800" role="status">
-          Some city archives could not be loaded; successful results remain
-          available.
-        </p>
-      )}
-      {!rangeError &&
-        !queries.some((query) => query.isPending) &&
+      {!queries.some((query) => query.isPending) &&
         errors.length === 0 &&
         totalRows === 0 && (
           <p className="mt-4 text-slate-600" role="status">
@@ -593,7 +673,7 @@ export function ClimateExplorer({
             rel="noreferrer"
             target="_blank"
           >
-            Historical weather data by Open-Meteo
+            About Open-Meteo
           </a>
         </>
       )}

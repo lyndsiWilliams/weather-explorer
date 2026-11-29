@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import {
   CellApiModule,
   CellStyleModule,
@@ -32,8 +32,10 @@ const TemperatureTimeline = lazy(() =>
 );
 
 interface WeatherDetailsProps {
+  dataStatus?: ReactNode;
   forecast: ForecastResponse;
   units: WeatherUnits;
+  isSynthetic?: boolean;
   onNavigateToClimate: () => void;
 }
 
@@ -78,8 +80,10 @@ function ConditionCell({
 }
 
 export function WeatherDetails({
+  dataStatus,
   forecast,
   units,
+  isSynthetic = false,
   onNavigateToClimate,
 }: WeatherDetailsProps) {
   const [open, setOpen] = useState(false);
@@ -189,10 +193,15 @@ export function WeatherDetails({
       >
         Hourly weather details
       </h2>
-      <p className="mt-2 text-sm text-slate-600">
+      {dataStatus}
+      <p className="mt-2 mb-4 text-sm text-slate-600">
         Hourly data covers the past 30 days plus up to 16 forecast days (about
-        46 days in total). Earlier values are historical forecasts, not observed
-        measurements. Data older than this will be covered by the{" "}
+        46 days in total).{" "}
+        {isSynthetic
+          ? !dataStatus &&
+            "These values are synthetic demo data, not weather measurements. "
+          : "Earlier values are historical forecasts, not observed measurements. "}
+        Data older than this will be covered by the{" "}
         <button
           className="cursor-pointer font-medium text-sky-800 underline underline-offset-2 hover:text-sky-900 focus-visible:outline-2 focus-visible:outline-sky-700"
           onClick={onNavigateToClimate}
@@ -200,7 +209,7 @@ export function WeatherDetails({
         >
           Climate Explorer
         </button>{" "}
-        tab. Times are shown in the selected city&apos;s timezone.
+        tab. Times are shown in {forecast.timezone}.
       </p>
       <Suspense
         fallback={
@@ -212,6 +221,7 @@ export function WeatherDetails({
         <TemperatureTimeline
           forecast={forecast}
           temperatureUnit={units.temperature}
+          isSynthetic={isSynthetic}
         />
       </Suspense>
       <details

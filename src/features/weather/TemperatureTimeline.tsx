@@ -25,11 +25,13 @@ echarts.use([
 interface TemperatureTimelineProps {
   forecast: ForecastResponse;
   temperatureUnit: TemperatureUnit;
+  isSynthetic?: boolean;
 }
 
 export function TemperatureTimeline({
   forecast,
   temperatureUnit,
+  isSynthetic = false,
 }: TemperatureTimelineProps) {
   const option = useMemo(
     () => createTemperatureChartOption(forecast, temperatureUnit),
@@ -39,7 +41,7 @@ export function TemperatureTimeline({
   return (
     <ExpandableChart
       canExpand={option !== null}
-      description="Hourly temperatures are shown in the selected city's timezone. The dashed line marks now."
+      description={`${isSynthetic ? "Synthetic demo data, not actual weather. " : ""}Hourly temperatures are shown in ${forecast.timezone}. The dashed line marks now.`}
       renderChart={(expanded) =>
         option ? (
           <ReactEChartsCore

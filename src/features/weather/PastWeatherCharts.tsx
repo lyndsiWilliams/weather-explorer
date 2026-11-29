@@ -28,12 +28,14 @@ interface PastWeatherChartsProps {
   days: DailyRow[];
   temperatureUnit: TemperatureUnit;
   precipitationUnit: PrecipitationUnit;
+  isSynthetic?: boolean;
 }
 
 export function PastWeatherCharts({
   days,
   temperatureUnit,
   precipitationUnit,
+  isSynthetic = false,
 }: PastWeatherChartsProps) {
   const options = useMemo(
     () =>
@@ -52,6 +54,9 @@ export function PastWeatherCharts({
     <div className="mt-5 grid gap-5 lg:grid-cols-2">
       <ExpandableChart
         canExpand={hasTemperatureData}
+        description={
+          isSynthetic ? "Synthetic demo data, not actual weather." : undefined
+        }
         renderChart={(expanded) =>
           hasTemperatureData ? (
             <ReactEChartsCore
@@ -77,6 +82,9 @@ export function PastWeatherCharts({
       />
       <ExpandableChart
         canExpand={hasPrecipitationData}
+        description={
+          isSynthetic ? "Synthetic demo data, not actual weather." : undefined
+        }
         renderChart={(expanded) =>
           hasPrecipitationData ? (
             <ReactEChartsCore

@@ -43,6 +43,22 @@ const forecast: ForecastResponse = {
 };
 
 describe("PastWeather", () => {
+  it("labels synthetic data when no shared status is provided", () => {
+    // arrange & act
+    render(
+      <PastWeather
+        forecast={forecast}
+        units={unitSystems.imperial}
+        isSynthetic
+      />,
+    );
+
+    // assert
+    expect(
+      screen.getByText("Synthetic demo data, not historical weather."),
+    ).toBeVisible();
+  });
+
   describe("past weather display", () => {
     it("shows previous days newest first, with missing values and units", () => {
       //arrange
@@ -52,7 +68,11 @@ describe("PastWeather", () => {
       fireEvent.click(screen.getByText("Show past daily weather"));
 
       //assert
-      expect(screen.getByText(/historical forecast data/i)).toBeVisible();
+      expect(
+        screen.getByText(
+          "Past weather is based on forecast models, not direct measurements.",
+        ),
+      ).toBeVisible();
       const summary = screen.getByRole("region", { name: "30-day summary" });
       expect(within(summary).getByText("70 °F")).toBeVisible();
       expect(within(summary).getByText("27.5 °F")).toBeVisible();

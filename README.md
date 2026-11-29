@@ -4,7 +4,22 @@ Weather Explorer is a frontend-only weather dashboard built with React, TypeScri
 
 Climate Explorer compares daily archive data for up to five cities over preset
 or custom date ranges. Filter the community data grid to update the temperature
-and precipitation charts, or select a chart date to filter the grid.
+and precipitation charts, or select a chart date to filter the grid. Apply date
+range changes when ready to avoid unnecessary archive requests.
+
+Successful Open-Meteo responses are cached in this browser (up to ten forecast
+and archive entries). Fresh forecasts are reused for 30 minutes and fresh
+archives for 24 hours. If a request fails, a matching older cached response is
+shown with its saved time. If there is no matching cache, clearly labeled
+synthetic demo data is shown instead; it is not actual weather and uses UTC.
+The demo values include illustrative seasonal and day-to-day variation, but do
+not model or predict local climate.
+Retry requests real data again. Synthetic data is never saved as real data.
+For rate limits, hover over, focus, or tap the information icon to see the
+message returned by the API.
+Browser storage may be unavailable, full, or cleared, and a cache only applies
+to the same coordinates, units, and, for archives, date range. City search still
+requires the geocoding service; saved cities remain available on this device.
 
 Unit preferences use Zustand for shared state and are saved in the browser's local storage.
 Save up to ten cities in this browser for quick access; selecting one updates
@@ -42,7 +57,7 @@ branch, function, and line coverage. Test files and test-support code are exclud
 
 ## Attribution
 
-Weather data by [Open-Meteo.com](https://open-meteo.com/).
+Real weather data by [Open-Meteo.com](https://open-meteo.com/).
 Weather icons by [Lucide](https://lucide.dev/); see the
 [Lucide and Feather license notices](./public/lucide-license.txt).
 Condition tooltips use [Floating UI](https://floating-ui.com/); see its

@@ -26,6 +26,7 @@ afterEach(() => {
   // Keep DOM, request handlers, globals, and timers isolated between tests.
   cleanup();
   server.resetHandlers();
+  localStorage.clear();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });

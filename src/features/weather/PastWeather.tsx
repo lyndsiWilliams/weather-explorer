@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import type {
   ForecastResponse,
   NullableNumber,
@@ -15,8 +15,10 @@ const PastWeatherCharts = lazy(() =>
 );
 
 interface PastWeatherProps {
+  dataStatus?: ReactNode;
   forecast: ForecastResponse;
   units: WeatherUnits;
+  isSynthetic?: boolean;
 }
 
 function average(values: NullableNumber[]): NullableNumber {
@@ -42,7 +44,12 @@ function total(values: NullableNumber[]): NullableNumber {
   return available.reduce((sum, value) => sum + value, 0);
 }
 
-export function PastWeather({ forecast, units }: PastWeatherProps) {
+export function PastWeather({
+  dataStatus,
+  forecast,
+  units,
+  isSynthetic = false,
+}: PastWeatherProps) {
   const today = forecast.current.time.slice(0, 10);
   // Exclude the incomplete current day and show the most recent dates first.
   const days = toDailyRows(forecast.daily)
@@ -66,9 +73,14 @@ export function PastWeather({ forecast, units }: PastWeatherProps) {
       >
         Past 30 days
       </h2>
-      <p className="mt-2 text-sm text-slate-600">
-        Historical forecast data, not observed measurements.
-      </p>
+      {dataStatus}
+      {(!isSynthetic || !dataStatus) && (
+        <p className="mt-2 text-sm text-slate-600">
+          {isSynthetic
+            ? "Synthetic demo data, not historical weather."
+            : "Past weather is based on forecast models, not direct measurements."}
+        </p>
+      )}
       {days.length === 0 ? (
         <p className="mt-3 text-slate-600">No past weather data available.</p>
       ) : (
@@ -118,6 +130,7 @@ export function PastWeather({ forecast, units }: PastWeatherProps) {
               days={days.slice().reverse()}
               temperatureUnit={units.temperature}
               precipitationUnit={units.precipitation}
+              isSynthetic={isSynthetic}
             />
           </Suspense>
           <details className="mt-4">

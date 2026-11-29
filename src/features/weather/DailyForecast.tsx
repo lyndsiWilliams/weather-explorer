@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ForecastResponse, TemperatureUnit } from "../../api/types";
 import { formatCityClockTime } from "../../lib/observationTime";
 import { toDailyRows } from "../../lib/transform";
@@ -5,11 +6,13 @@ import { formatWeatherValue } from "./formatWeatherValue";
 import { WeatherConditionIcon } from "./WeatherIcon";
 
 interface DailyForecastProps {
+  dataStatus?: ReactNode;
   forecast: ForecastResponse;
   temperatureUnit: TemperatureUnit;
 }
 
 export function DailyForecast({
+  dataStatus,
   forecast,
   temperatureUnit,
 }: DailyForecastProps) {
@@ -28,6 +31,7 @@ export function DailyForecast({
       >
         Daily forecast
       </h2>
+      {dataStatus}
       {days.length === 0 ? (
         <p className="mt-3 text-slate-600">No daily forecast available.</p>
       ) : (

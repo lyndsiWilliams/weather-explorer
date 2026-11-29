@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { getGridApi } from "ag-grid-community";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -9,7 +15,9 @@ import { unitSystems } from "../settings/unitSettingsStore";
 import { getClimateDateRange } from "./climateData";
 import { ClimateExplorer } from "./ClimateExplorer";
 
-const chartRowsByRender = vi.hoisted(() => [] as { date: string }[][]);
+const chartRowsByRender = vi.hoisted(
+  () => [] as { date: string; cityName: string }[][],
+);
 
 vi.mock("../search/CitySearch", () => ({
   CitySearch: ({ onSelect }: { onSelect: (city: GeocodingResult) => void }) => {
@@ -73,7 +81,7 @@ vi.mock("./ClimateCharts", () => ({
     rows,
     onDateSelect,
   }: {
-    rows: { date: string }[];
+    rows: { date: string; cityName: string }[];
     onDateSelect: (date: string) => void;
   }) => {
     chartRowsByRender.push(rows);
@@ -108,6 +116,7 @@ function renderExplorer(savedCities: GeocodingResult[] = []) {
       city={city}
       units={unitSystems.imperial}
       savedCities={savedCities}
+      isActive
     />,
     {
       wrapper: createQueryWrapper(),
@@ -131,6 +140,44 @@ function respondWithArchive(request: Request) {
 }
 
 describe("ClimateExplorer", () => {
+  it("does not fetch an archive while the climate tab is hidden", async () => {
+    // arrange
+    let requests = 0;
+    server.use(
+      http.get(
+        "https://archive-api.open-meteo.com/v1/archive",
+        ({ request }) => {
+          requests += 1;
+          return respondWithArchive(request);
+        },
+      ),
+    );
+    const { rerender } = render(
+      <ClimateExplorer
+        city={city}
+        units={unitSystems.imperial}
+        savedCities={[]}
+        isActive={false}
+      />,
+      { wrapper: createQueryWrapper() },
+    );
+
+    // act
+    expect(requests).toBe(0);
+    rerender(
+      <ClimateExplorer
+        city={city}
+        units={unitSystems.imperial}
+        savedCities={[]}
+        isActive
+      />,
+    );
+    await screen.findByText(/Showing 2 of 2 daily records/);
+
+    // assert
+    expect(requests).toBe(1);
+  });
+
   it("adds multiple saved cities without replacing the pinned city or exceeding the limit", async () => {
     // arrange
     const savedCities: GeocodingResult[] = [
@@ -352,11 +399,14 @@ describe("ClimateExplorer", () => {
     // act
     const preset = screen.getByLabelText("Preset");
     fireEvent.change(preset, { target: { value: "5" } });
+    expect(requestUrls.length).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Apply date range" }));
     await waitFor(() => expect(requestUrls.length).toBe(2));
     const fiveYearRange = getClimateDateRange("5");
     const fiveYearRequest = requestUrls[1];
     if (!fiveYearRequest) throw new Error("Five-year request not found");
     fireEvent.change(preset, { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply date range" }));
     await waitFor(() => expect(requestUrls.length).toBe(3));
     const twentyYearRequest = requestUrls[2];
     if (!twentyYearRequest) throw new Error("Twenty-year request not found");
@@ -395,6 +445,8 @@ describe("ClimateExplorer", () => {
       target: { value: "2024-04-03" },
     });
     fireEvent.change(preset, { target: { value: "unexpected" } });
+    expect(requestUrls.length).toBe(requestCountAfterInvalidRange);
+    fireEvent.click(screen.getByRole("button", { name: "Apply date range" }));
     await waitFor(() =>
       expect(requestUrls.length).toBe(requestCountAfterInvalidRange + 1),
     );
@@ -449,21 +501,44 @@ describe("ClimateExplorer", () => {
 
     // act
     fireEvent.click(screen.getByRole("button", { name: "Add Los Angeles" }));
-    await screen.findByText(
-      "Some city archives could not be loaded; successful results remain available.",
+    await screen.findByText("Historical data could not be loaded.");
+    const statusItems = within(
+      screen.getByRole("list", { name: "Archive request status" }),
+    ).getAllByRole("listitem");
+    expect(statusItems[0]).toHaveTextContent(
+      "Boston, Massachusetts, United States",
     );
-    const retry = screen.getByRole("button", { name: "Retry" });
+    expect(statusItems[0]).toHaveTextContent("2 records · Open-Meteo");
+    expect(statusItems[1]).toHaveTextContent(
+      "Los Angeles, California, United States",
+    );
+    expect(statusItems[1]).toHaveTextContent(
+      "Synthetic demo, not actual weather (UTC)",
+    );
+    expect(within(statusItems[1]).getByRole("alert")).toHaveTextContent(
+      "Historical data could not be loaded.",
+    );
+    await waitFor(() => {
+      expect(chartRowsByRender.at(-1)?.map((row) => row.cityName)).toContain(
+        "Los Angeles, CA, US (Synthetic demo)",
+      );
+    });
+    const chartCityNames = chartRowsByRender.at(-1)?.map((row) => row.cityName);
+    const retry = screen.getByRole("button", {
+      name: "Retry archive for Los Angeles, California, United States",
+    });
     failLosAngeles = false;
     fireEvent.click(retry);
     await screen.findByText(/Showing 4 of 4 daily records/);
 
     // assert
-    expect(losAngelesRequests).toBe(2);
     expect(
-      screen.queryByText(
-        "Some city archives could not be loaded; successful results remain available.",
-      ),
+      screen.queryByText(/Synthetic demo, not actual weather/),
     ).not.toBeInTheDocument();
+    expect(chartCityNames).toContain("Los Angeles, CA, US (Synthetic demo)");
+    expect(chartCityNames).toContain("Boston, MA, US");
+    expect(losAngelesRequests).toBe(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("explains when an archive request reaches the API rate limit", async () => {
@@ -494,8 +569,156 @@ describe("ClimateExplorer", () => {
 
     // assert
     expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Rate limit reached.",
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Historical rate limit details for Los Angeles, California, United States",
+      }),
+    );
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
       "Minutely API request limit exceeded. Please try again in one minute.",
     );
+    expect(
+      screen.getByRole("button", {
+        name: "Retry archive for Los Angeles, California, United States",
+      }),
+    ).toBeVisible();
+  });
+
+  it("retries the selected city when several archives fail", async () => {
+    // arrange
+    let chicagoFails = true;
+    server.use(
+      http.get(
+        "https://archive-api.open-meteo.com/v1/archive",
+        ({ request }) => {
+          const latitude = new URL(request.url).searchParams.get("latitude");
+          if (latitude === "34.05" || (latitude === "41.88" && chicagoFails)) {
+            return HttpResponse.json(
+              { reason: "Daily limit reached" },
+              { status: 429 },
+            );
+          }
+          return respondWithArchive(request);
+        },
+      ),
+    );
+    renderExplorer();
+    await screen.findByText(/Showing 2 of 2 daily records/);
+
+    // act
+    fireEvent.click(screen.getByRole("button", { name: "Add Los Angeles" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Chicago" }));
+    await screen.findByRole("button", {
+      name: "Retry archive for Chicago, Illinois, United States",
+    });
+    chicagoFails = false;
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Retry archive for Chicago, Illinois, United States",
+      }),
+    );
+
+    // assert
+    await waitFor(() => {
+      const cities = within(
+        screen.getByRole("list", { name: "Archive request status" }),
+      ).getAllByRole("listitem");
+      expect(cities[1]).toHaveTextContent(
+        "Synthetic demo, not actual weather (UTC)",
+      );
+      expect(cities[2]).toHaveTextContent("2 records · Open-Meteo");
+    });
+    expect(
+      screen.getByRole("button", {
+        name: "Retry archive for Los Angeles, California, United States",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", {
+        name: "Retry archive for Chicago, Illinois, United States",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("reuses a saved archive and shows it when a later request fails", async () => {
+    // arrange
+    let fail = false;
+    let calls = 0;
+    server.use(
+      http.get(
+        "https://archive-api.open-meteo.com/v1/archive",
+        ({ request }) => {
+          calls += 1;
+          return fail
+            ? HttpResponse.json(
+                { reason: "Daily limit reached" },
+                { status: 429 },
+              )
+            : respondWithArchive(request);
+        },
+      ),
+    );
+    const first = renderExplorer();
+    await screen.findByText(/Showing 2 of 2 daily records/);
+    first.unmount();
+    fail = true;
+
+    // act
+    const fresh = renderExplorer();
+    await screen.findByText(/Cached Open-Meteo data saved/);
+    fresh.unmount();
+    const key = Object.keys(localStorage).find((item) =>
+      item.startsWith("weather-explorer-cache-v1:"),
+    )!;
+    const entry = JSON.parse(localStorage.getItem(key)!);
+    localStorage.setItem(
+      key,
+      JSON.stringify({ ...entry, savedAt: Date.now() - 25 * 60 * 60 * 1000 }),
+    );
+    renderExplorer();
+
+    // assert
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Rate limit reached.",
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Historical rate limit details for Boston, Massachusetts, United States",
+      }),
+    );
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Daily limit reached",
+    );
+    expect(screen.getByText(/Cached Open-Meteo data saved/)).toBeVisible();
+    expect(screen.queryByText(/Synthetic demo/)).not.toBeInTheDocument();
+    expect(calls).toBe(2);
+  });
+
+  it("reports when archive data cannot be saved", async () => {
+    // arrange
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const storage = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("Storage full", "QuotaExceededError");
+      });
+    server.use(
+      http.get("https://archive-api.open-meteo.com/v1/archive", ({ request }) =>
+        respondWithArchive(request),
+      ),
+    );
+
+    // act
+    renderExplorer();
+    const warning = await screen.findByText(/Weather data could not be cached/);
+
+    // assert
+    expect(warning).toBeVisible();
+    expect(log).toHaveBeenCalled();
+    storage.mockRestore();
+    log.mockRestore();
   });
 
   it("reports an empty archive result without rendering the grid", async () => {

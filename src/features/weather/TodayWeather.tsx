@@ -4,13 +4,16 @@ import {
   Suspense,
   useEffect,
   useId,
+  useMemo,
   useState,
   type KeyboardEvent,
 } from "react";
-import { fetchForecast } from "../../api/openMeteo";
+import { createForecastLoader } from "../../api/cachedWeather";
+import { OpenMeteoApiError } from "../../api/openMeteo";
 import { retryDelay, shouldRetryRequest } from "../../api/queryRetry";
 import type { GeocodingResult } from "../../api/types";
 import { getWeatherCondition } from "../../api/weatherCodes";
+import { RateLimitNotice } from "../../components/RateLimitNotice";
 import { formatObservationTimes } from "../../lib/observationTime";
 import { unitSystems, type UnitSystem } from "../settings/unitSettingsStore";
 import { DailyForecast } from "./DailyForecast";
@@ -53,17 +56,33 @@ export function TodayWeather({
     () => activeTab === "climate",
   );
   const units = unitSystems[unitSystem];
-  const { data, isPending, isError, refetch } = useQuery({
+  const loader = useMemo(
+    () =>
+      createForecastLoader({
+        latitude: city.latitude,
+        longitude: city.longitude,
+        units,
+      }),
+    [city.latitude, city.longitude, units],
+  );
+  const {
+    data: result,
+    error,
+    isError,
+    refetch,
+  } = useQuery({
     // Location and units are part of the cache key so changing either refetches.
     queryKey: ["forecast", city.latitude, city.longitude, units],
-    queryFn: ({ signal }) =>
-      fetchForecast(
-        { latitude: city.latitude, longitude: city.longitude, units },
-        signal,
-      ),
+    queryFn: ({ signal }) => loader.load(signal),
     retry: shouldRetryRequest,
     retryDelay,
   });
+  const fallback = useMemo(
+    () => (isError ? loader.fallback() : null),
+    [isError, loader],
+  );
+  const weather = result ?? fallback;
+  const data = weather?.data;
 
   const cityLabel = [city.name, city.admin1, city.country]
     .filter(Boolean)
@@ -76,6 +95,41 @@ export function TodayWeather({
         Intl.DateTimeFormat().resolvedOptions().timeZone,
       )
     : null;
+  const weatherStatus = weather && (
+    <div className="mt-2 text-sm text-slate-600" role="status">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <p>
+          {weather.source === "synthetic"
+            ? "Synthetic demo data, not actual weather. Times are UTC."
+            : weather.source === "cache"
+              ? `Cached Open-Meteo data saved ${new Date(weather.savedAt!).toLocaleString()}${isError ? " (possibly outdated)" : ""}.`
+              : "Source: Open-Meteo."}
+        </p>
+        {isError && (
+          <div className="flex flex-wrap items-center gap-1">
+            {error instanceof OpenMeteoApiError && error.status === 429 ? (
+              <RateLimitNotice
+                label="Weather rate limit details"
+                message={error.message}
+              />
+            ) : (
+              <span role="alert">
+                Live weather unavailable: {error.message}
+              </span>
+            )}
+            <button
+              className="cursor-pointer font-medium text-sky-800 underline"
+              onClick={() => void refetch()}
+              type="button"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+      </div>
+      {weather.warning && <p>{weather.warning}</p>}
+    </div>
+  );
 
   useEffect(() => {
     if (activeTab === "climate" && !climateVisited) {
@@ -170,29 +224,15 @@ export function TodayWeather({
                   city={city}
                   units={units}
                   savedCities={savedCities}
+                  isActive={activeTab === "climate"}
                 />
               </Suspense>
             )
           ) : activeTab === tab.id ? (
-            isPending ? (
+            !data ? (
               <p className="mt-6 text-slate-600" role="status">
                 Loading weather...
               </p>
-            ) : isError ? (
-              <div className="mt-6">
-                <p className="text-red-700" role="alert">
-                  Weather could not be loaded.
-                </p>
-                <button
-                  className="mt-2 rounded px-2 py-1 text-sm font-medium text-sky-800 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-700"
-                  type="button"
-                  onClick={() => {
-                    void refetch();
-                  }}
-                >
-                  Retry
-                </button>
-              </div>
             ) : tab.id === "today" ? (
               <>
                 <section
@@ -205,6 +245,7 @@ export function TodayWeather({
                   >
                     Current weather in {cityLabel}
                   </h2>
+                  {weatherStatus}
                   <div className="mt-3 flex items-center gap-3 text-slate-600">
                     <p>
                       {getWeatherCondition(data.current.weather_code).label}
@@ -263,8 +304,18 @@ export function TodayWeather({
                   </dl>
                   {observationTimes ? (
                     <div className="mt-4 text-sm text-slate-600">
-                      <p>Observed (city time): {observationTimes.cityTime}</p>
-                      <p>Observed (your time): {observationTimes.userTime}</p>
+                      <p>
+                        {weather?.source === "synthetic"
+                          ? "Demo time (UTC)"
+                          : "Observed (city time)"}
+                        : {observationTimes.cityTime}
+                      </p>
+                      <p>
+                        {weather?.source === "synthetic"
+                          ? "Demo time (your time)"
+                          : "Observed (your time)"}
+                        : {observationTimes.userTime}
+                      </p>
                     </div>
                   ) : (
                     <p className="mt-4 text-sm text-red-700" role="status">
@@ -276,18 +327,26 @@ export function TodayWeather({
               </>
             ) : tab.id === "forecast" ? (
               <DailyForecast
+                dataStatus={weatherStatus}
                 forecast={data}
                 temperatureUnit={units.temperature}
               />
             ) : tab.id === "past" ? (
-              <PastWeather forecast={data} units={units} />
+              <PastWeather
+                dataStatus={weatherStatus}
+                forecast={data}
+                units={units}
+                isSynthetic={weather?.source === "synthetic"}
+              />
             ) : (
               <Suspense
                 fallback={<p role="status">Loading weather details...</p>}
               >
                 <WeatherDetails
+                  dataStatus={weatherStatus}
                   forecast={data}
                   units={units}
+                  isSynthetic={weather?.source === "synthetic"}
                   onNavigateToClimate={() => selectTab("climate")}
                 />
               </Suspense>

@@ -65,6 +65,23 @@ const forecast: ForecastResponse = {
 const navigateToClimate = () => undefined;
 
 describe("WeatherDetails", () => {
+  it("labels synthetic data when no shared status is provided", () => {
+    // arrange & act
+    render(
+      <WeatherDetails
+        forecast={forecast}
+        units={unitSystems.metric}
+        isSynthetic
+        onNavigateToClimate={navigateToClimate}
+      />,
+    );
+
+    // assert
+    expect(
+      screen.getByText(/These values are synthetic demo data/),
+    ).toBeVisible();
+  });
+
   it("explains the history and forecast coverage", () => {
     // arrange & act
     render(

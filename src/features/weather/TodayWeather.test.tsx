@@ -556,14 +556,143 @@ describe("TodayWeather", () => {
     const errorMessage = await screen
       .findByRole("alert")
       .then((alert) => alert.textContent?.trim());
+    expect(
+      screen.getByText(
+        "Synthetic demo data, not actual weather. Times are UTC.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByText(/Demo time \(UTC\):/)).toBeVisible();
+    expect(screen.getByText(/Demo time \(your time\):/)).toBeVisible();
+    expect(screen.getByText("Forecast times are shown in UTC.")).toBeVisible();
+    fireEvent.click(screen.getByRole("tab", { name: "Past Month" }));
+    expect(
+      screen.getByText(
+        "Synthetic demo data, not actual weather. Times are UTC.",
+      ),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("tab", { name: "Details" }));
+    expect(
+      await screen.findByText(
+        "Synthetic demo data, not actual weather. Times are UTC.",
+      ),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("tab", { name: "Today" }));
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
     await screen.findByText("72 °F");
     const loadedTemperatureVisible = screen.queryByText("72 °F") !== null;
 
     //assert
-    expect(errorMessage).toBe("Weather could not be loaded.");
+    expect(errorMessage).toContain("Live weather unavailable:");
+    expect(screen.queryByText(/Synthetic demo data/)).not.toBeInTheDocument();
     expect(loadedTemperatureVisible).toBe(true);
     expect(requestCount).toBe(2);
+  });
+
+  it("places fallback status and retry inside each weather tab's main card", async () => {
+    // arrange
+    let requestCount = 0;
+    server.use(
+      http.get("https://api.open-meteo.com/v1/forecast", () => {
+        requestCount += 1;
+        return requestCount === 1
+          ? HttpResponse.json(
+              { reason: "Daily limit reached" },
+              { status: 429 },
+            )
+          : HttpResponse.json(forecast);
+      }),
+    );
+    render(<TodayWeather city={city} />, { wrapper: createQueryWrapper() });
+
+    // act & assert
+    for (const [tab, heading] of [
+      ["Today", "Current weather in Boston, Massachusetts, United States"],
+      ["Forecast", "Daily forecast"],
+      ["Past Month", "Past 30 days"],
+      ["Details", "Hourly weather details"],
+    ]) {
+      fireEvent.click(screen.getByRole("tab", { name: tab }));
+      const card = await screen.findByRole("region", { name: heading });
+      expect(
+        await within(card).findByText(
+          "Synthetic demo data, not actual weather. Times are UTC.",
+        ),
+      ).toBeVisible();
+      expect(within(card).getByRole("alert")).toHaveTextContent(
+        "Rate limit reached.",
+      );
+      expect(within(card).getByRole("button", { name: "Retry" })).toBeVisible();
+    }
+
+    fireEvent.click(screen.getByRole("tab", { name: "Climate Explorer" }));
+    await screen.findByTestId("climate-explorer");
+    expect(screen.queryByText("Rate limit reached.")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Details" }));
+    fireEvent.click(
+      within(
+        await screen.findByRole("region", { name: "Hourly weather details" }),
+      ).getByRole("button", { name: "Retry" }),
+    );
+    expect(await screen.findByText("Source: Open-Meteo.")).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(requestCount).toBe(2);
+  });
+
+  it("uses a stale saved forecast when a later request is rate limited", async () => {
+    // arrange
+    let fail = false;
+    server.use(
+      http.get("https://api.open-meteo.com/v1/forecast", () =>
+        fail
+          ? HttpResponse.json(
+              { reason: "Daily limit reached" },
+              { status: 429 },
+            )
+          : HttpResponse.json(forecast),
+      ),
+    );
+    const view = render(<TodayWeather city={city} />, {
+      wrapper: createQueryWrapper(),
+    });
+    await screen.findByText("72 °F");
+    view.unmount();
+    fail = true;
+    const fresh = render(<TodayWeather city={city} />, {
+      wrapper: createQueryWrapper(),
+    });
+    expect(
+      await screen.findByText(/Cached Open-Meteo data saved/),
+    ).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fresh.unmount();
+    const key = Object.keys(localStorage).find((item) =>
+      item.startsWith("weather-explorer-cache-v1:"),
+    )!;
+    const entry = JSON.parse(localStorage.getItem(key)!);
+    localStorage.setItem(
+      key,
+      JSON.stringify({ ...entry, savedAt: Date.now() - 31 * 60 * 1000 }),
+    );
+
+    // act
+    render(<TodayWeather city={city} />, { wrapper: createQueryWrapper() });
+
+    // assert
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Rate limit reached.",
+    );
+    fireEvent.keyDown(document, { key: "Tab" });
+    fireEvent.focus(
+      screen.getByRole("button", { name: "Weather rate limit details" }),
+    );
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Daily limit reached",
+    );
+    expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+    expect(screen.getByText(/Cached Open-Meteo data saved/)).toBeVisible();
+    expect(screen.getByText("72 °F")).toBeVisible();
+    expect(screen.queryByText(/Synthetic demo data/)).not.toBeInTheDocument();
   });
 });

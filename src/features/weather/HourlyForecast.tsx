@@ -34,7 +34,7 @@ export function HourlyForecast({ forecast, units }: HourlyForecastProps) {
         Next 24 hours
       </h2>
       <p className="mt-2 text-sm text-slate-600">
-        Forecast times are shown in the selected city's timezone.
+        Forecast times are shown in {forecast.timezone}.
       </p>
       {hours.length === 0 ? (
         <p className="mt-3 text-slate-600">No hourly forecast available.</p>

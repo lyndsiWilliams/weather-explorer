@@ -82,6 +82,31 @@ function getTooltipFormatter(option: EChartsOption) {
 }
 
 describe("TemperatureTimeline", () => {
+  it("labels synthetic data in the maximized chart", () => {
+    // arrange
+    render(
+      <TemperatureTimeline
+        forecast={forecast}
+        temperatureUnit="fahrenheit"
+        isSynthetic
+      />,
+    );
+
+    // act
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Maximize Past and forecast temperature",
+      }),
+    );
+
+    // assert
+    expect(
+      within(screen.getByRole("dialog")).getByText(
+        /Synthetic demo data, not actual weather/,
+      ),
+    ).toBeVisible();
+  });
+
   it("builds a timezone-aware temperature line with a Now marker", () => {
     // arrange
     const option = createTemperatureChartOption(forecast, "fahrenheit");
