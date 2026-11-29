@@ -7,10 +7,26 @@ import {
   within,
 } from "@testing-library/react";
 import { getGridApi } from "ag-grid-community";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ForecastResponse } from "../../api/types";
 import { unitSystems } from "../settings/unitSettingsStore";
 import { WeatherDetails } from "./WeatherDetails";
+
+vi.mock("./TemperatureTimeline", () => ({
+  TemperatureTimeline: ({
+    forecast: chartForecast,
+    temperatureUnit,
+  }: {
+    forecast: ForecastResponse;
+    temperatureUnit: string;
+  }) => (
+    <div
+      data-current-time={chartForecast.current.time}
+      data-temperature-unit={temperatureUnit}
+      data-testid="temperature-timeline"
+    />
+  ),
+}));
 
 const forecast: ForecastResponse = {
   timezone: "UTC",
@@ -46,11 +62,69 @@ const forecast: ForecastResponse = {
   },
 };
 
+const navigateToClimate = () => undefined;
+
 describe("WeatherDetails", () => {
+  it("explains the history and forecast coverage", () => {
+    // arrange & act
+    render(
+      <WeatherDetails
+        forecast={forecast}
+        units={unitSystems.metric}
+        onNavigateToClimate={navigateToClimate}
+      />,
+    );
+
+    // assert
+    expect(
+      screen.getByText(
+        /past 30 days plus up to 16 forecast days \(about 46 days in total\)/,
+      ),
+    ).toBeVisible();
+  });
+
+  it("loads the hourly chart with the selected temperature unit", async () => {
+    // arrange & act
+    render(
+      <WeatherDetails
+        forecast={forecast}
+        units={unitSystems.metric}
+        onNavigateToClimate={navigateToClimate}
+      />,
+    );
+    const chart = await screen.findByTestId("temperature-timeline");
+
+    // assert
+    expect(chart).toHaveAttribute("data-current-time", forecast.current.time);
+    expect(chart).toHaveAttribute("data-temperature-unit", "celsius");
+  });
+
+  it("requests navigation to the Climate Explorer tab", () => {
+    // arrange
+    const onNavigateToClimate = vi.fn();
+    render(
+      <WeatherDetails
+        forecast={forecast}
+        units={unitSystems.metric}
+        onNavigateToClimate={onNavigateToClimate}
+      />,
+    );
+
+    // act
+    fireEvent.click(screen.getByRole("button", { name: "Climate Explorer" }));
+
+    // assert
+    expect(onNavigateToClimate).toHaveBeenCalledTimes(1);
+  });
+
   it("shows past and future rows, missing values, units, and column visibility", async () => {
     //arrange
     const { rerender } = render(
-      <WeatherDetails forecast={forecast} units={unitSystems.imperial} />,
+      <WeatherDetails
+        forecast={forecast}
+        units={unitSystems.imperial}
+        onNavigateToClimate={navigateToClimate}
+      />,
     );
     const toggle = screen.getByText("Show hourly details");
     const details = toggle.closest("details");
@@ -176,7 +250,13 @@ describe("WeatherDetails", () => {
     });
     const humidityVisible = api.getColumn("humidity")?.isVisible() === true;
 
-    rerender(<WeatherDetails forecast={forecast} units={unitSystems.metric} />);
+    rerender(
+      <WeatherDetails
+        forecast={forecast}
+        units={unitSystems.metric}
+        onNavigateToClimate={navigateToClimate}
+      />,
+    );
     await waitFor(() => {
       if (value(first, "temperature") !== "72 °C") {
         throw new Error("Metric temperature should be rendered");
@@ -238,6 +318,7 @@ describe("WeatherDetails", () => {
           hourly: { ...forecast.hourly, time: [] },
         }}
         units={unitSystems.imperial}
+        onNavigateToClimate={navigateToClimate}
       />,
     );
 
@@ -256,6 +337,7 @@ describe("WeatherDetails", () => {
       <WeatherDetails
         forecast={{ ...forecast, timezone: "invalid" }}
         units={unitSystems.imperial}
+        onNavigateToClimate={navigateToClimate}
       />,
     );
 
@@ -275,7 +357,13 @@ describe("WeatherDetails", () => {
 
   it("lets keyboard users open a condition from a grid cell", async () => {
     //arrange
-    render(<WeatherDetails forecast={forecast} units={unitSystems.imperial} />);
+    render(
+      <WeatherDetails
+        forecast={forecast}
+        units={unitSystems.imperial}
+        onNavigateToClimate={navigateToClimate}
+      />,
+    );
 
     //act
     fireEvent.click(screen.getByText("Show hourly details"));
@@ -348,7 +436,13 @@ describe("WeatherDetails", () => {
 
   it("uses an unavailable time when the grid requests a filter value without row data", async () => {
     //arrange
-    render(<WeatherDetails forecast={forecast} units={unitSystems.imperial} />);
+    render(
+      <WeatherDetails
+        forecast={forecast}
+        units={unitSystems.imperial}
+        onNavigateToClimate={navigateToClimate}
+      />,
+    );
 
     //act
     fireEvent.click(screen.getByText("Show hourly details"));

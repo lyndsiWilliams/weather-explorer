@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { useState } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ForecastResponse, GeocodingResult } from "../../api/types";
 import { createQueryWrapper } from "../../test/queryWrapper";
 import { server } from "../../test/server";
@@ -9,6 +9,10 @@ import { UnitSettings as UnitSettingsControl } from "../settings/UnitSettings";
 import { useUnitSettings } from "../settings/unitSettingsStore";
 import { TodayWeather as WeatherView } from "./TodayWeather";
 import type { WeatherTab } from "./weatherView";
+
+vi.mock("./TemperatureTimeline", () => ({
+  TemperatureTimeline: () => <div data-testid="temperature-timeline" />,
+}));
 
 function UnitSettings() {
   const unitSystem = useUnitSettings((state) => state.unitSystem);
@@ -143,6 +147,11 @@ describe("TodayWeather", () => {
     const detailsHeadingVisible =
       screen.queryByRole("heading", { name: "Hourly weather details" }) !==
       null;
+    fireEvent.click(screen.getByRole("button", { name: "Climate Explorer" }));
+    const climateLinkNavigation = {
+      selected: climate.getAttribute("aria-selected"),
+      message: screen.getByText("Climate Explorer is coming soon.").textContent,
+    };
     fireEvent.click(today);
     const todayTemperatureVisible = screen.queryByText("72 °F") !== null;
 
@@ -171,6 +180,10 @@ describe("TodayWeather", () => {
     expect(selectionAfterTab).toBe("true");
     expect(pastPanelText).toContain("Past 30 days");
     expect(detailsHeadingVisible).toBe(true);
+    expect(climateLinkNavigation).toEqual({
+      selected: "true",
+      message: "Climate Explorer is coming soon.",
+    });
     expect(todayTemperatureVisible).toBe(true);
     expect(requestCount).toBe(1);
   });

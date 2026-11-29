@@ -240,7 +240,11 @@ export function TodayWeather({
               <Suspense
                 fallback={<p role="status">Loading weather details...</p>}
               >
-                <WeatherDetails forecast={data} units={units} />
+                <WeatherDetails
+                  forecast={data}
+                  units={units}
+                  onNavigateToClimate={() => onTabChange("climate")}
+                />
               </Suspense>
             ))}
         </div>

@@ -10,7 +10,7 @@ interface CityDateTime {
   time: string;
 }
 
-function getObservationInstant(
+export function parseLocalTimeWithUtcOffset(
   localTime: string,
   utcOffsetSeconds: number,
 ): Date | null {
@@ -26,7 +26,7 @@ export function formatCityDateTime(
   utcOffsetSeconds: number,
   cityTimezone: string,
 ): CityDateTime | null {
-  const instant = getObservationInstant(localTime, utcOffsetSeconds);
+  const instant = parseLocalTimeWithUtcOffset(localTime, utcOffsetSeconds);
   if (!cityTimezone || !instant) {
     return null;
   }
@@ -69,7 +69,7 @@ export function formatObservationTimes(
   userTimezone: string,
 ): ObservationTimes | null {
   // Open-Meteo's ISO timestamp uses the response's fixed UTC offset.
-  const instant = getObservationInstant(localTime, utcOffsetSeconds);
+  const instant = parseLocalTimeWithUtcOffset(localTime, utcOffsetSeconds);
   if (!cityTimezone || !userTimezone || !instant) {
     return null;
   }
@@ -101,7 +101,7 @@ export function formatCityClockTime(
   utcOffsetSeconds: number,
   cityTimezone: string,
 ): string | null {
-  const instant = getObservationInstant(localTime, utcOffsetSeconds);
+  const instant = parseLocalTimeWithUtcOffset(localTime, utcOffsetSeconds);
   if (!cityTimezone || !instant) {
     return null;
   }

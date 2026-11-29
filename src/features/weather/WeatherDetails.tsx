@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import {
   CellApiModule,
   CellStyleModule,
@@ -25,9 +25,16 @@ import { toHourlyRows } from "../../lib/transform";
 import { formatWeatherValue } from "./formatWeatherValue";
 import { WeatherConditionIcon } from "./WeatherIcon";
 
+const TemperatureTimeline = lazy(() =>
+  import("./TemperatureTimeline").then(({ TemperatureTimeline }) => ({
+    default: TemperatureTimeline,
+  })),
+);
+
 interface WeatherDetailsProps {
   forecast: ForecastResponse;
   units: WeatherUnits;
+  onNavigateToClimate: () => void;
 }
 
 interface DetailsRow {
@@ -70,7 +77,11 @@ function ConditionCell({
   return data ? <WeatherConditionIcon code={data.weatherCode} inGrid /> : value;
 }
 
-export function WeatherDetails({ forecast, units }: WeatherDetailsProps) {
+export function WeatherDetails({
+  forecast,
+  units,
+  onNavigateToClimate,
+}: WeatherDetailsProps) {
   const [open, setOpen] = useState(false);
   const [hiddenColumns, setHiddenColumns] = useState<ColumnKey[]>([]);
   const { hourly } = forecast;
@@ -179,10 +190,30 @@ export function WeatherDetails({ forecast, units }: WeatherDetailsProps) {
         Hourly weather details
       </h2>
       <p className="mt-2 text-sm text-slate-600">
-        Explore hourly weather from the past 30 days through the forecast.
-        Earlier values are historical forecasts, not observed measurements.
-        Times are shown in the selected city&apos;s timezone.
+        Hourly data covers the past 30 days plus up to 16 forecast days (about
+        46 days in total). Earlier values are historical forecasts, not observed
+        measurements. Data older than this will be covered by the{" "}
+        <button
+          className="cursor-pointer font-medium text-sky-800 underline underline-offset-2 hover:text-sky-900 focus-visible:outline-2 focus-visible:outline-sky-700"
+          onClick={onNavigateToClimate}
+          type="button"
+        >
+          Climate Explorer
+        </button>{" "}
+        tab (coming soon). Times are shown in the selected city&apos;s timezone.
       </p>
+      <Suspense
+        fallback={
+          <p className="mt-4 text-sm text-slate-600" role="status">
+            Loading temperature chart...
+          </p>
+        }
+      >
+        <TemperatureTimeline
+          forecast={forecast}
+          temperatureUnit={units.temperature}
+        />
+      </Suspense>
       <details
         className="mt-4"
         onToggle={(event) => setOpen(event.currentTarget.open)}
