@@ -1,8 +1,12 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ForecastResponse } from "../../api/types";
 import { unitSystems } from "../settings/unitSettingsStore";
 import { PastWeather } from "./PastWeather";
+
+vi.mock("./PastWeatherCharts", () => ({
+  PastWeatherCharts: () => <div data-testid="past-weather-charts" />,
+}));
 
 const forecast: ForecastResponse = {
   timezone: "America/New_York",
@@ -49,6 +53,10 @@ describe("PastWeather", () => {
 
       //assert
       expect(screen.getByText(/historical forecast data/i)).toBeVisible();
+      const summary = screen.getByRole("region", { name: "30-day summary" });
+      expect(within(summary).getByText("70 °F")).toBeVisible();
+      expect(within(summary).getByText("27.5 °F")).toBeVisible();
+      expect(within(summary).getByText("0.1 in")).toBeVisible();
       const rows = screen.getAllByRole("row");
       expect(rows).toHaveLength(3);
       expect(rows[1]).toHaveTextContent("2024-07-11");
@@ -69,6 +77,30 @@ describe("PastWeather", () => {
       expect(within(rows[1]).getByText("0 °F")).toBeVisible();
       expect(within(rows[1]).getAllByText("Unavailable")).toHaveLength(2);
       expect(within(rows[2]).getByText("0.1 in")).toBeVisible();
+    });
+
+    it("shows unavailable summaries when all daily values are missing", () => {
+      // arrange & act
+      render(
+        <PastWeather
+          forecast={{
+            ...forecast,
+            daily: {
+              ...forecast.daily,
+              temperature_2m_max: [null, null, null, null],
+              temperature_2m_min: [null, null, null, null],
+              precipitation_sum: [null, null, null, null],
+            },
+          }}
+          units={unitSystems.imperial}
+        />,
+      );
+      const summary = screen.getByRole("region", {
+        name: "30-day summary",
+      });
+
+      // assert
+      expect(within(summary).getAllByText("Unavailable")).toHaveLength(3);
     });
 
     it("limits the history to the most recent 30 days", () => {
@@ -100,8 +132,9 @@ describe("PastWeather", () => {
       expect(screen.getByText("2024-02-14")).toBeVisible();
       expect(screen.getByText("2024-01-16")).toBeVisible();
       expect(screen.queryByText("2024-01-15")).not.toBeInTheDocument();
-      expect(screen.getAllByText("10 °C")).toHaveLength(30);
-      expect(screen.getAllByText("0 mm")).toHaveLength(30);
+      const table = screen.getByRole("table");
+      expect(within(table).getAllByText("10 °C")).toHaveLength(30);
+      expect(within(table).getAllByText("0 mm")).toHaveLength(30);
     });
   });
 

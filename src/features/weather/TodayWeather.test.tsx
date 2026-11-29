@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -428,15 +434,18 @@ describe("TodayWeather", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Past Month" }));
     fireEvent.click(await screen.findByText("Show past daily weather"));
+    const imperialTable = screen.getByRole("table");
     const imperialValueVisible =
-      screen.getByText("75 °F").closest("details")?.open === true;
+      within(imperialTable).getByText("75 °F").closest("details")?.open ===
+      true;
     const requestsBeforeUnitChange = requestCount;
     fireEvent.click(screen.getByRole("radio", { name: /metric/i }));
     fireEvent.click(await screen.findByText("Show past daily weather"));
+    const metricTable = screen.getByRole("table");
     const metricValueVisible =
-      screen.getByText("24 °C").closest("details")?.open === true;
+      within(metricTable).getByText("24 °C").closest("details")?.open === true;
     const metricPrecipitationVisible =
-      screen.getByText("2.5 mm").closest("details")?.open === true;
+      within(metricTable).getByText("2.5 mm").closest("details")?.open === true;
 
     //assert
     expect(imperialValueVisible).toBe(true);

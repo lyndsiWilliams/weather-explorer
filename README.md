@@ -1,6 +1,6 @@
 # Weather Explorer
 
-Weather Explorer is a frontend-only weather dashboard built with React, TypeScript, and Vite. Search for a city to see current weather with a condition icon, a scrollable hourly forecast, daily forecast cards with sunrise and sunset times, the past 30 days of historical forecast data, an hourly temperature chart with a marked current time, and an hourly details grid; climate views are planned.
+Weather Explorer is a frontend-only weather dashboard built with React, TypeScript, and Vite. Search for a city to see current weather with a condition icon, a scrollable hourly forecast, daily forecast cards with sunrise and sunset times, the past 30 days of historical forecast data with summary statistics and temperature/precipitation charts, an hourly temperature chart with a marked current time, and an hourly details grid; climate views are planned.
 
 Unit preferences use Zustand for shared state and are saved in the browser's local storage.
 The selected city, weather tab, and units are stored in the URL, so you can share
