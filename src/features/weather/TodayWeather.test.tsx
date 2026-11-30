@@ -121,6 +121,9 @@ describe("TodayWeather", () => {
     const past = screen.getByRole("tab", { name: "Past Month" });
     const details = screen.getByRole("tab", { name: "Details" });
     const climate = screen.getByRole("tab", { name: "Climate Explorer" });
+    [today, daily, past, details, climate].forEach((tab) => {
+      tab.scrollIntoView = vi.fn();
+    });
     const panel = screen.getByRole("tabpanel", { name: "Today" });
     const initialTabState = {
       selected: today.getAttribute("aria-selected"),
@@ -202,6 +205,12 @@ describe("TodayWeather", () => {
     expect(nextWrapsToToday).toBe(true);
     expect(endFocusesLastTab).toBe(true);
     expect(homeFocusesFirstTab).toBe(true);
+    expect(daily.scrollIntoView).toHaveBeenCalledWith({
+      block: "nearest",
+      inline: "nearest",
+    });
+    expect(climate.scrollIntoView).toHaveBeenCalledTimes(2);
+    expect(today.scrollIntoView).toHaveBeenCalledTimes(3);
     expect(selectionAfterTab).toBe("true");
     expect(pastPanelText).toContain("Past 30 days");
     expect(detailsHeadingVisible).toBe(true);

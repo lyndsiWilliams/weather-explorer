@@ -178,6 +178,7 @@ export function TodayWeather({
         '[role="tab"]',
       );
     buttons[nextIndex].focus();
+    buttons[nextIndex].scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   return (
@@ -191,7 +192,7 @@ export function TodayWeather({
           <button
             aria-controls={`${tabId}-${tab.id}-panel`}
             aria-selected={activeTab === tab.id}
-            className="shrink-0 cursor-pointer rounded-t px-3 py-2 font-medium text-sky-800 aria-selected:border-b-2 aria-selected:border-sky-700 focus-visible:outline-2 focus-visible:outline-sky-700"
+            className="scroll-mx-1 shrink-0 cursor-pointer rounded-t px-3 py-2 font-medium text-sky-800 aria-selected:border-b-2 aria-selected:border-sky-700 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-700"
             id={`${tabId}-${tab.id}-tab`}
             key={tab.id}
             onClick={() => selectTab(tab.id)}
