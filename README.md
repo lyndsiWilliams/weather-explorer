@@ -1,5 +1,7 @@
 # Weather Explorer
 
+[![CI](https://github.com/lyndsiWilliams/weather-explorer/actions/workflows/ci.yml/badge.svg)](https://github.com/lyndsiWilliams/weather-explorer/actions/workflows/ci.yml)
+
 [Live demo](https://weather-explorer-project.vercel.app/)
 
 Weather Explorer is a frontend-only dashboard for exploring current, forecast,
@@ -83,6 +85,9 @@ corepack pnpm run build
 The coverage check includes application source files and requires 100%
 statement, branch, function, and line coverage. Test files and test-support
 code are excluded.
+
+GitHub Actions runs these checks on every push to `main` and on every pull
+request.
 
 ## Deployment
 
