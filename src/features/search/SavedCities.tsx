@@ -56,11 +56,11 @@ export function SavedCities({
           <ul aria-label="Saved cities" className="mt-2 flex flex-wrap gap-2">
             {cities.map((city) => (
               <li
-                className="flex items-center rounded-md border border-slate-200 bg-white"
+                className="flex max-w-full items-center rounded-md border border-slate-200 bg-white"
                 key={city.id}
               >
                 <button
-                  className="cursor-pointer rounded px-3 py-2 text-sm text-sky-800 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-700"
+                  className="min-w-0 cursor-pointer rounded px-3 py-2 text-left text-sm wrap-anywhere text-sky-800 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-700"
                   onClick={() => onSelect(city)}
                   type="button"
                 >
@@ -68,7 +68,7 @@ export function SavedCities({
                 </button>
                 <button
                   aria-label={`Remove ${getCityLabel(city)} from saved cities`}
-                  className="cursor-pointer rounded px-2 py-2 text-sm text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-sky-700"
+                  className="shrink-0 cursor-pointer rounded px-2 py-2 text-sm text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-sky-700"
                   onClick={() => {
                     headingRef.current?.focus();
                     updateCities(cities.filter((item) => item.id !== city.id));

@@ -243,7 +243,7 @@ export function TodayWeather({
                   className="mt-6 rounded-md border border-slate-200 bg-white p-5"
                 >
                   <h2
-                    className="text-xl font-semibold text-slate-900"
+                    className="text-xl font-semibold wrap-anywhere text-slate-900"
                     id="today-weather-heading"
                   >
                     Current weather in {cityLabel}

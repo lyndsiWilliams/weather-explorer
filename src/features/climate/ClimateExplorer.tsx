@@ -335,10 +335,10 @@ export function ClimateExplorer({
           <ul aria-label="Compared cities" className="mt-2 space-y-2">
             {cities.map((comparisonCity, index) => (
               <li
-                className="flex items-center justify-between gap-3 rounded-md bg-slate-50 px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-slate-50 px-3 py-2"
                 key={`${comparisonCity.id}-${comparisonCity.latitude}-${comparisonCity.longitude}`}
               >
-                <span>
+                <span className="min-w-0 wrap-anywhere">
                   {getCityLabel(comparisonCity)}
                   {index === 0 && (
                     <span className="ml-2 text-sm text-slate-600">
@@ -348,7 +348,7 @@ export function ClimateExplorer({
                 </span>
                 {index > 0 && (
                   <button
-                    className="cursor-pointer rounded px-2 py-1 text-sm font-medium text-sky-800 hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-sky-700"
+                    className="max-w-full cursor-pointer rounded px-2 py-1 text-left text-sm font-medium wrap-anywhere text-sky-800 hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-sky-700"
                     onClick={() => {
                       citiesHeadingRef.current?.focus();
                       removeComparisonCity(comparisonCity.id);
@@ -382,10 +382,10 @@ export function ClimateExplorer({
                   )}
                   <ul className="mt-2 flex flex-wrap gap-2">
                     {availableSavedCities.map((savedCity) => (
-                      <li key={savedCity.id}>
+                      <li className="max-w-full" key={savedCity.id}>
                         <button
                           aria-label={`Add ${getCityLabel(savedCity)} to comparison`}
-                          className="cursor-pointer rounded border border-slate-300 px-2 py-1 text-sm text-sky-800 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="max-w-full cursor-pointer rounded border border-slate-300 px-2 py-1 text-left text-sm wrap-anywhere text-sky-800 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
                           disabled={cities.length >= MAX_COMPARISON_CITIES}
                           onClick={() => {
                             savedCitiesSummaryRef.current?.focus();
@@ -415,7 +415,10 @@ export function ClimateExplorer({
             </div>
           )}
           {selectionMessage && (
-            <p className="mt-2 text-sm text-slate-700" role="status">
+            <p
+              className="mt-2 text-sm wrap-anywhere text-slate-700"
+              role="status"
+            >
               {selectionMessage}
             </p>
           )}
@@ -446,7 +449,7 @@ export function ClimateExplorer({
             <option value="20">Past 20 years</option>
             <option value="custom">Custom range</option>
           </select>
-          <div className="mt-3 grid grid-cols-2 gap-3">
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label
                 className="block text-sm font-medium text-slate-700"
@@ -542,7 +545,7 @@ export function ClimateExplorer({
                 className="min-w-0 rounded-md bg-slate-50 p-3 text-sm"
                 key={`${comparisonCity.id}-${comparisonCity.latitude}-${comparisonCity.longitude}`}
               >
-                <p className="font-medium text-slate-900">
+                <p className="font-medium wrap-anywhere text-slate-900">
                   {getCityLabel(comparisonCity)}
                 </p>
                 {query.status === "pending" ? (

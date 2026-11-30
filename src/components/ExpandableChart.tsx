@@ -38,7 +38,7 @@ export function ExpandableChart({
         className="min-w-0 rounded-md bg-slate-50 p-4"
       >
         <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-40">
             <h3
               className="text-lg font-semibold leading-6 text-slate-900"
               id={headingId}
@@ -92,7 +92,7 @@ export function ExpandableChart({
           ref={dialogRef}
         >
           <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-40">
               <h2
                 className="text-xl font-semibold leading-7 text-slate-900"
                 id={dialogHeadingId}

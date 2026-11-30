@@ -174,7 +174,7 @@ export function CitySearch({ onSelect, selectedCity }: CitySearchProps) {
               {results.map((city, index) => (
                 <li
                   aria-selected={activeIndex === index}
-                  className="cursor-pointer rounded px-2 py-2 text-sm hover:bg-slate-100 aria-selected:bg-sky-50"
+                  className="cursor-pointer rounded px-2 py-2 text-sm wrap-anywhere hover:bg-slate-100 aria-selected:bg-sky-50"
                   id={`${listboxId}-option-${index}`}
                   key={city.id}
                   role="option"
