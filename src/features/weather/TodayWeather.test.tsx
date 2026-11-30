@@ -20,6 +20,10 @@ vi.mock("./TemperatureTimeline", () => ({
   TemperatureTimeline: () => <div data-testid="temperature-timeline" />,
 }));
 
+vi.mock("./PastWeatherCharts", () => ({
+  PastWeatherCharts: () => <div data-testid="past-weather-charts" />,
+}));
+
 vi.mock("../climate/ClimateExplorer", () => ({
   ClimateExplorer: ({ city }: { city: GeocodingResult }) => (
     <div data-testid="climate-explorer">Climate Explorer for {city.name}</div>
@@ -160,9 +164,14 @@ describe("TodayWeather", () => {
     const detailsHeadingVisible =
       screen.queryByRole("heading", { name: "Hourly weather details" }) !==
       null;
-    fireEvent.click(screen.getByRole("button", { name: "Climate Explorer" }));
+    const climateLink = screen.getByRole("button", {
+      name: "Climate Explorer",
+    });
+    climateLink.focus();
+    fireEvent.click(climateLink);
     const climateLinkNavigation = {
       selected: climate.getAttribute("aria-selected"),
+      focused: climate === document.activeElement,
       message: (await screen.findByTestId("climate-explorer")).textContent,
     };
     fireEvent.click(today);
@@ -198,6 +207,7 @@ describe("TodayWeather", () => {
     expect(detailsHeadingVisible).toBe(true);
     expect(climateLinkNavigation).toEqual({
       selected: "true",
+      focused: true,
       message: "Climate Explorer for Boston",
     });
     expect(todayTemperatureVisible).toBe(true);
@@ -381,6 +391,7 @@ describe("TodayWeather", () => {
   });
   it("reports when the observation time cannot be displayed", async () => {
     //arrange
+    const logError = vi.spyOn(console, "error").mockImplementation(() => {});
     server.use(
       http.get("https://api.open-meteo.com/v1/forecast", () =>
         HttpResponse.json({ ...forecast, utc_offset_seconds: null }),
@@ -392,6 +403,10 @@ describe("TodayWeather", () => {
     expect(
       await screen.findByText("Observation time unavailable."),
     ).toBeVisible();
+    expect(logError).toHaveBeenCalledWith(
+      "Open-Meteo returned data that could not be cached.",
+    );
+    logError.mockRestore();
   });
   it("updates the daily forecast along with current weather when units change", async () => {
     //arrange

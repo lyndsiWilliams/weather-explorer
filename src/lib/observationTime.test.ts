@@ -81,9 +81,11 @@ describe("formatCityDateTime", () => {
   });
   it("does not hide unexpected formatting errors", () => {
     //arrange
-    const format = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(() => {
-      throw new Error("Unexpected formatting failure");
-    });
+    const format = vi
+      .spyOn(Intl, "DateTimeFormat")
+      .mockImplementation(function () {
+        throw new Error("Unexpected formatting failure");
+      });
     //act
     expect(() => formatCityDateTime("2024-07-12T05:30", 0, "UTC")).toThrow(
       "Unexpected formatting failure",
@@ -130,9 +132,11 @@ describe("formatCityClockTime", () => {
     });
     it("does not hide unexpected formatting errors", () => {
       //arrange
-      const format = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(() => {
-        throw new Error("Unexpected formatting failure");
-      });
+      const format = vi
+        .spyOn(Intl, "DateTimeFormat")
+        .mockImplementation(function () {
+          throw new Error("Unexpected formatting failure");
+        });
       //act
       expect(() => formatCityClockTime("2024-07-12T05:30", 0, "UTC")).toThrow(
         "Unexpected formatting failure",
@@ -203,9 +207,11 @@ describe("formatObservationTimes", () => {
     });
     it("does not hide unexpected formatting errors", () => {
       //arrange
-      const format = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(() => {
-        throw new Error("Unexpected formatting failure");
-      });
+      const format = vi
+        .spyOn(Intl, "DateTimeFormat")
+        .mockImplementation(function () {
+          throw new Error("Unexpected formatting failure");
+        });
       //act
       expect(() =>
         formatObservationTimes("2024-07-12T08:00", 0, "UTC", "UTC"),

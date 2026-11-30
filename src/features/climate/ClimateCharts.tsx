@@ -15,7 +15,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ExpandableChart } from "../../components/ExpandableChart";
 import type { WeatherUnits } from "../../api/types";
 import type { ClimateRow } from "./climateData";
-import { createClimateChartOptions } from "./climateChartOptions";
+import {
+  createClimateChartOptions,
+  precipitationChartDescription,
+  temperatureChartDescription,
+} from "./climateChartOptions";
 
 echarts.use([
   AriaComponent,
@@ -133,7 +137,7 @@ export function ClimateCharts({
         renderChart={(expanded) =>
           hasTemperatureData ? (
             <ResettableClimateChart
-              ariaLabel="Daily high and low temperatures for the selected cities. Select a chart point to filter the climate records."
+              ariaLabel={temperatureChartDescription}
               events={events}
               height={expanded ? "min(65vh, 42rem)" : 320}
               option={options.temperature}
@@ -165,7 +169,7 @@ export function ClimateCharts({
         renderChart={(expanded) =>
           hasPrecipitationData ? (
             <ResettableClimateChart
-              ariaLabel="Daily precipitation for the selected cities. Select a chart point to filter the climate records."
+              ariaLabel={precipitationChartDescription}
               events={events}
               height={expanded ? "min(65vh, 42rem)" : 320}
               option={options.precipitation}

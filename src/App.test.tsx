@@ -2,9 +2,44 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import type { ForecastResponse } from "./api/types";
 import { useUnitSettings } from "./features/settings/unitSettingsStore";
 import { createQueryWrapper } from "./test/queryWrapper";
 import { server } from "./test/server";
+
+const forecast: ForecastResponse = {
+  timezone: "UTC",
+  utc_offset_seconds: 0,
+  current: {
+    time: "2024-07-12T08:00",
+    temperature_2m: 72,
+    apparent_temperature: 74,
+    relative_humidity_2m: 50,
+    precipitation: 0,
+    weather_code: 0,
+    wind_speed_10m: 5,
+    is_day: 1,
+  },
+  hourly: {
+    time: [],
+    temperature_2m: [],
+    relative_humidity_2m: [],
+    precipitation: [],
+    precipitation_probability: [],
+    weather_code: [],
+    wind_speed_10m: [],
+  },
+  daily: {
+    time: [],
+    weather_code: [],
+    temperature_2m_max: [],
+    temperature_2m_min: [],
+    precipitation_sum: [],
+    precipitation_probability_max: [],
+    sunrise: [],
+    sunset: [],
+  },
+};
 
 describe("App", () => {
   beforeEach(() => {
@@ -40,13 +75,7 @@ describe("App", () => {
           }),
         ),
         http.get("https://api.open-meteo.com/v1/forecast", () =>
-          HttpResponse.json({
-            timezone: "UTC",
-            utc_offset_seconds: 0,
-            current: {},
-            hourly: { time: [] },
-            daily: { time: [] },
-          }),
+          HttpResponse.json(forecast),
         ),
       );
       render(<App />, { wrapper: createQueryWrapper() });
@@ -110,13 +139,7 @@ describe("App", () => {
       );
       server.use(
         http.get("https://api.open-meteo.com/v1/forecast", () =>
-          HttpResponse.json({
-            timezone: "UTC",
-            utc_offset_seconds: 0,
-            current: {},
-            hourly: { time: [] },
-            daily: { time: [] },
-          }),
+          HttpResponse.json(forecast),
         ),
       );
       render(<App />, { wrapper: createQueryWrapper() });
@@ -168,6 +191,7 @@ describe("App", () => {
         ),
         http.get("https://api.open-meteo.com/v1/forecast", () =>
           HttpResponse.json({
+            ...forecast,
             timezone: "America/New_York",
             utc_offset_seconds: -14400,
             current: {
@@ -180,8 +204,6 @@ describe("App", () => {
               wind_speed_10m: 5,
               is_day: 1,
             },
-            hourly: { time: [] },
-            daily: { time: [] },
           }),
         ),
       );
@@ -230,6 +252,7 @@ describe("App", () => {
       server.use(
         http.get("https://api.open-meteo.com/v1/forecast", () =>
           HttpResponse.json({
+            ...forecast,
             timezone: "America/New_York",
             utc_offset_seconds: -14400,
             current: {
@@ -242,8 +265,6 @@ describe("App", () => {
               wind_speed_10m: 5,
               is_day: 1,
             },
-            hourly: { time: [] },
-            daily: { time: [] },
           }),
         ),
       );
@@ -304,6 +325,7 @@ describe("App", () => {
             new URL(request.url).searchParams.get("temperature_unit") ?? "",
           );
           return HttpResponse.json({
+            ...forecast,
             timezone: "UTC",
             utc_offset_seconds: 0,
             current: {
@@ -316,8 +338,6 @@ describe("App", () => {
               wind_speed_10m: 5,
               is_day: 1,
             },
-            hourly: { time: [] },
-            daily: { time: [] },
           });
         }),
       );
@@ -553,6 +573,7 @@ describe("App", () => {
         ),
         http.get("https://api.open-meteo.com/v1/forecast", () =>
           HttpResponse.json({
+            ...forecast,
             timezone: "UTC",
             utc_offset_seconds: 0,
             current: {
@@ -565,8 +586,6 @@ describe("App", () => {
               wind_speed_10m: 5,
               is_day: 1,
             },
-            hourly: { time: [] },
-            daily: { time: [] },
           }),
         ),
       );

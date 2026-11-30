@@ -37,7 +37,14 @@ export function createPastWeatherChartOptions(
         enabled: true,
         description: `Daily high and low temperatures over the past 30 days, in ${temperatureLabel}.`,
       },
-      grid: { left: 16, right: 16, top: 24, bottom: 56, containLabel: true },
+      grid: {
+        left: 16,
+        right: 16,
+        top: 24,
+        bottom: 56,
+        outerBoundsMode: "same",
+        outerBoundsContain: "axisLabel",
+      },
       legend: { bottom: 0 },
       tooltip: {
         trigger: "axis",
@@ -84,7 +91,14 @@ export function createPastWeatherChartOptions(
         enabled: true,
         description: `Daily precipitation over the past 30 days, measured in ${precipitationDescriptionUnit}.`,
       },
-      grid: { left: 16, right: 16, top: 24, bottom: 40, containLabel: true },
+      grid: {
+        left: 16,
+        right: 16,
+        top: 24,
+        bottom: 40,
+        outerBoundsMode: "same",
+        outerBoundsContain: "axisLabel",
+      },
       tooltip: {
         trigger: "axis",
         valueFormatter: (value) =>

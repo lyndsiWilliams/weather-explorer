@@ -3,6 +3,11 @@ import type { WeatherUnits } from "../../api/types";
 import { formatWeatherValue } from "../weather/formatWeatherValue";
 import { getClimateUnits, type ClimateRow } from "./climateData";
 
+export const temperatureChartDescription =
+  "Daily high and low temperatures for the selected cities. Select a chart point or use the Date Filter Input in the climate records grid to filter by date.";
+export const precipitationChartDescription =
+  "Daily precipitation for the selected cities. Select a chart point or use the Date Filter Input in the climate records grid to filter by date.";
+
 interface ClimateChartOptions {
   temperature: EChartsOption;
   precipitation: EChartsOption;
@@ -28,10 +33,16 @@ export function createClimateChartOptions(
     temperature: {
       aria: {
         enabled: true,
-        description:
-          "Daily high and low temperatures for the selected cities. Select a chart point to filter the climate records.",
+        description: temperatureChartDescription,
       },
-      grid: { left: 16, right: 16, top: 44, bottom: 76, containLabel: true },
+      grid: {
+        left: 16,
+        right: 16,
+        top: 44,
+        bottom: 76,
+        outerBoundsMode: "same",
+        outerBoundsContain: "axisLabel",
+      },
       legend: { top: 0, type: "scroll" },
       tooltip: {
         trigger: "axis",
@@ -74,10 +85,16 @@ export function createClimateChartOptions(
     precipitation: {
       aria: {
         enabled: true,
-        description:
-          "Daily precipitation for the selected cities. Select a chart point to filter the climate records.",
+        description: precipitationChartDescription,
       },
-      grid: { left: 16, right: 16, top: 44, bottom: 76, containLabel: true },
+      grid: {
+        left: 16,
+        right: 16,
+        top: 44,
+        bottom: 76,
+        outerBoundsMode: "same",
+        outerBoundsContain: "axisLabel",
+      },
       legend: { top: 0, type: "scroll" },
       tooltip: {
         trigger: "axis",

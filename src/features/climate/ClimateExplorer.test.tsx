@@ -215,12 +215,18 @@ describe("ClimateExplorer", () => {
         name: "Add Sydney to comparison",
       })
       .hasAttribute("disabled");
-    fireEvent.click(screen.getByRole("button", { name: "Remove London" }));
+    const pickerFocusedAfterAdd = picker === document.activeElement;
+    const removeLondon = screen.getByRole("button", { name: "Remove London" });
+    removeLondon.focus();
+    fireEvent.click(removeLondon);
 
     // assert
     expect(initiallyClosed).toBe(true);
     expect(pinnedButton).not.toBeInTheDocument();
-    expect(picker).toHaveFocus();
+    expect(pickerFocusedAfterAdd).toBe(true);
+    expect(
+      screen.getByRole("heading", { name: "Compared cities (4/5)" }),
+    ).toHaveFocus();
     expect(screen.getByText("(pinned)").closest("li")).toHaveTextContent(
       "Boston, Massachusetts, United States",
     );
@@ -299,7 +305,14 @@ describe("ClimateExplorer", () => {
 
     // act
     await screen.findByText(/Showing 2 of 2 daily records/);
-    fireEvent.click(screen.getByRole("button", { name: "Add Los Angeles" }));
+    const addLosAngeles = screen.getByRole("button", {
+      name: "Add Los Angeles",
+    });
+    addLosAngeles.focus();
+    fireEvent.click(addLosAngeles);
+    expect(
+      screen.getByRole("heading", { name: "Compared cities (2/5)" }),
+    ).toHaveFocus();
     await screen.findByText(/Showing 4 of 4 daily records/);
     const grid = screen.getByRole("grid", {
       name: "Historical climate records",
@@ -398,6 +411,11 @@ describe("ClimateExplorer", () => {
 
     // act
     const preset = screen.getByLabelText("Preset");
+    const startDate = screen.getByLabelText("Start date");
+    const endDate = screen.getByLabelText("End date");
+    expect(startDate).toHaveAccessibleDescription(/Archive data is available/);
+    expect(endDate).toHaveAccessibleDescription(/Custom ranges can span/);
+    expect(startDate).toHaveAttribute("aria-invalid", "false");
     fireEvent.change(preset, { target: { value: "5" } });
     expect(requestUrls.length).toBe(1);
     fireEvent.click(screen.getByRole("button", { name: "Apply date range" }));
@@ -437,6 +455,14 @@ describe("ClimateExplorer", () => {
       target: { value: "2024-04-01" },
     });
     const invalidRangeMessage = screen.getByRole("alert").textContent;
+    expect(startDate).toHaveAttribute("aria-invalid", "true");
+    expect(endDate).toHaveAttribute("aria-invalid", "true");
+    expect(startDate).toHaveAccessibleDescription(
+      "Start date must be on or before the end date.",
+    );
+    expect(endDate).toHaveAccessibleDescription(
+      "Start date must be on or before the end date.",
+    );
     const requestCountAfterInvalidRange = requestUrls.length;
     fireEvent.change(screen.getByLabelText("Start date"), {
       target: { value: "2024-04-02" },
@@ -444,6 +470,8 @@ describe("ClimateExplorer", () => {
     fireEvent.change(screen.getByLabelText("End date"), {
       target: { value: "2024-04-03" },
     });
+    expect(startDate).toHaveAttribute("aria-invalid", "false");
+    expect(endDate).toHaveAccessibleDescription(/Archive data is available/);
     fireEvent.change(preset, { target: { value: "unexpected" } });
     expect(requestUrls.length).toBe(requestCountAfterInvalidRange);
     fireEvent.click(screen.getByRole("button", { name: "Apply date range" }));

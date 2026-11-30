@@ -45,7 +45,15 @@ describe("SavedCities", () => {
     );
 
     // act
-    fireEvent.click(screen.getByRole("button", { name: "Save current city" }));
+    const saveButton = screen.getByRole("button", {
+      name: "Save current city",
+    });
+    saveButton.focus();
+    fireEvent.click(saveButton);
+    const focusedAfterSave =
+      screen.getByRole("heading", {
+        name: "Saved cities (1/10)",
+      }) === document.activeElement;
     const stored = JSON.parse(localStorage.getItem(storageKey) ?? "null");
     const savedButton = screen.getByRole("button", { name: "City saved" });
     unmount();
@@ -56,20 +64,24 @@ describe("SavedCities", () => {
         name: "Boston, Massachusetts, United States",
       }),
     );
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Remove Boston, Massachusetts, United States from saved cities",
-      }),
-    );
+    const removeButton = screen.getByRole("button", {
+      name: "Remove Boston, Massachusetts, United States from saved cities",
+    });
+    removeButton.focus();
+    fireEvent.click(removeButton);
 
     // assert
     expect(stored).toEqual([boston]);
+    expect(focusedAfterSave).toBe(true);
     expect(savedButton).toBeDisabled();
     expect(onSelect).toHaveBeenCalledWith(boston);
     expect(JSON.parse(localStorage.getItem(storageKey) ?? "null")).toEqual([]);
     expect(
       screen.getByRole("heading", { name: "Saved cities (0/10)" }),
     ).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Saved cities (0/10)" }),
+    ).toHaveFocus();
   });
 
   it("prevents duplicates and disables saving at the ten-city limit", () => {

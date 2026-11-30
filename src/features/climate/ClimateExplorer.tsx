@@ -133,6 +133,7 @@ export function ClimateExplorer({
   const [chartDate, setChartDate] = useState<string | null>(null);
   const gridApiRef = useRef<GridApi<ClimateRow> | null>(null);
   const savedCitiesSummaryRef = useRef<HTMLElement>(null);
+  const citiesHeadingRef = useRef<HTMLHeadingElement>(null);
   const latestDate = getYesterdayDate();
   const datePickerBounds = getClimateDatePickerBounds(dateRange, latestDate);
   const rangeError = validateClimateDateRange(dateRange, latestDate);
@@ -324,8 +325,10 @@ export function ClimateExplorer({
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <section aria-labelledby="climate-cities-heading">
           <h3
-            className="text-base font-semibold text-slate-900"
+            className="text-base font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-sky-700"
             id="climate-cities-heading"
+            ref={citiesHeadingRef}
+            tabIndex={-1}
           >
             Compared cities ({cities.length}/{MAX_COMPARISON_CITIES})
           </h3>
@@ -346,7 +349,10 @@ export function ClimateExplorer({
                 {index > 0 && (
                   <button
                     className="cursor-pointer rounded px-2 py-1 text-sm font-medium text-sky-800 hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-sky-700"
-                    onClick={() => removeComparisonCity(comparisonCity.id)}
+                    onClick={() => {
+                      citiesHeadingRef.current?.focus();
+                      removeComparisonCity(comparisonCity.id);
+                    }}
                     type="button"
                   >
                     Remove {comparisonCity.name}
@@ -400,7 +406,10 @@ export function ClimateExplorer({
             <div className="mt-4">
               <CitySearch
                 key={searchKey}
-                onSelect={selectComparisonCity}
+                onSelect={(comparisonCity) => {
+                  citiesHeadingRef.current?.focus();
+                  selectComparisonCity(comparisonCity);
+                }}
                 selectedCity={null}
               />
             </div>
@@ -446,6 +455,8 @@ export function ClimateExplorer({
                 Start date
               </label>
               <input
+                aria-describedby="climate-range-help"
+                aria-invalid={rangeError !== null}
                 className="mt-1 w-full rounded-md border border-slate-300 px-2 py-2"
                 id="climate-start-date"
                 max={datePickerBounds.startMax}
@@ -465,6 +476,8 @@ export function ClimateExplorer({
                 End date
               </label>
               <input
+                aria-describedby="climate-range-help"
+                aria-invalid={rangeError !== null}
                 className="mt-1 w-full rounded-md border border-slate-300 px-2 py-2"
                 id="climate-end-date"
                 max={datePickerBounds.endMax}
@@ -478,11 +491,15 @@ export function ClimateExplorer({
             </div>
           </div>
           {rangeError ? (
-            <p className="mt-2 text-sm text-red-700" role="alert">
+            <p
+              className="mt-2 text-sm text-red-700"
+              id="climate-range-help"
+              role="alert"
+            >
               {rangeError}
             </p>
           ) : (
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-slate-600" id="climate-range-help">
               Archive data is available from {CLIMATE_MIN_DATE} through{" "}
               {latestDate}. Custom ranges can span up to 20 years.
             </p>
@@ -627,6 +644,10 @@ export function ClimateExplorer({
               </button>
             </div>
           )}
+          <p className="mt-3 text-sm text-slate-600">
+            Select a chart point or use the Date filter in the grid to filter
+            records and charts by date.
+          </p>
           <Suspense
             fallback={
               <p className="mt-3 text-sm text-slate-600" role="status">

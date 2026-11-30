@@ -5,6 +5,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type KeyboardEvent,
 } from "react";
@@ -52,6 +53,7 @@ export function TodayWeather({
   onTabChange,
 }: TodayWeatherProps) {
   const tabId = useId();
+  const climateTabRef = useRef<HTMLButtonElement>(null);
   const [climateVisited, setClimateVisited] = useState(
     () => activeTab === "climate",
   );
@@ -194,6 +196,7 @@ export function TodayWeather({
             key={tab.id}
             onClick={() => selectTab(tab.id)}
             onKeyDown={(event) => navigateTabs(event, index)}
+            ref={tab.id === "climate" ? climateTabRef : undefined}
             role="tab"
             tabIndex={activeTab === tab.id ? 0 : -1}
             type="button"
@@ -347,7 +350,10 @@ export function TodayWeather({
                   forecast={data}
                   units={units}
                   isSynthetic={weather?.source === "synthetic"}
-                  onNavigateToClimate={() => selectTab("climate")}
+                  onNavigateToClimate={() => {
+                    selectTab("climate");
+                    climateTabRef.current?.focus();
+                  }}
                 />
               </Suspense>
             )
