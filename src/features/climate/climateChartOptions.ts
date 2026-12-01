@@ -46,6 +46,8 @@ export function createClimateChartOptions(
       legend: { top: 0, type: "scroll" },
       tooltip: {
         trigger: "axis",
+        // List entries top to bottom, matching the lines' vertical positions.
+        order: "valueDesc",
         valueFormatter: (value) =>
           formatWeatherValue(
             typeof value === "number" ? value : null,

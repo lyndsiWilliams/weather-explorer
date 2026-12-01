@@ -102,6 +102,7 @@ describe("createClimateChartOptions", () => {
       { name: "Boston", data: [0.1, null], type: "bar" },
       { name: "Los Angeles", data: [0, 0.2], type: "bar" },
     ]);
+    expect(imperial.temperature.tooltip).toMatchObject({ order: "valueDesc" });
     expect(imperial.temperature.yAxis).toMatchObject({ name: "°F" });
     expect(imperial.precipitation.yAxis).toMatchObject({ name: "in" });
     expect(metric.temperature.yAxis).toMatchObject({ name: "°C" });
